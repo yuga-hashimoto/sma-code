@@ -37,12 +37,12 @@ class LegacyRuntimeTargetHostAdapter(
     override val capabilities: AgentCapabilities = legacy.capabilities.toAgentCapabilities()
     override val state: StateFlow<HostState> =
         legacy.state.map(
-            ::mapState,
-        ).stateIn(scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, mapState(legacy.state.value))
+            ::mapRuntimeState,
+        ).stateIn(scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, mapRuntimeState(legacy.state.value))
 
     override suspend fun health(): Result<RuntimeHealth> =
         legacy.connect().map { health ->
-            RuntimeHealth(AgentHealth(health.healthy, health.version), mapState(legacy.state.value))
+            RuntimeHealth(AgentHealth(health.healthy, health.version), mapRuntimeState(legacy.state.value))
         }
 
     override suspend fun start(): Result<HostState> = command(startAction) { legacy.connect().getOrThrow() }
@@ -73,15 +73,15 @@ class LegacyRuntimeTargetHostAdapter(
     ): Result<HostState> =
         runCatching {
             if (action != null) action() else fallback()
-            mapState(legacy.state.value)
-        }
-
-    private fun mapState(state: RuntimeState): HostState =
-        when (state) {
-            RuntimeState.Disconnected -> HostState.Disconnected
-            RuntimeState.Connecting -> HostState.Connecting
-            is RuntimeState.Connected -> HostState.Connected(state.version)
-            is RuntimeState.Unavailable -> HostState.Unavailable(state.reason)
-            is RuntimeState.Failed -> HostState.Failed(state.message)
+            mapRuntimeState(legacy.state.value)
         }
 }
+
+internal fun mapRuntimeState(state: RuntimeState): HostState =
+    when (state) {
+        RuntimeState.Disconnected -> HostState.Disconnected
+        RuntimeState.Connecting -> HostState.Connecting
+        is RuntimeState.Connected -> HostState.Connected(state.version)
+        is RuntimeState.Unavailable -> HostState.Unavailable(state.reason)
+        is RuntimeState.Failed -> HostState.Failed(state.message)
+    }

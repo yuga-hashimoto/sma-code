@@ -21,6 +21,7 @@ class OpenCodeAgentDriver(
             legacy.id,
             legacy.displayName,
             if (legacy.kind == com.yugahashimoto.andcode.runtime.BackendKind.LOCAL) BackendKind.LOCAL else BackendKind.REMOTE,
+            (legacy as? com.yugahashimoto.andcode.runtime.RuntimeTarget)?.agent?.name,
         )
     override val capabilities = com.yugahashimoto.andcode.agent.AgentCapabilities()
 

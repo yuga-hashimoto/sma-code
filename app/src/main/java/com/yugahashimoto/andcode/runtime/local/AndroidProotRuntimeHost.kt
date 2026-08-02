@@ -62,7 +62,8 @@ fun LocalRuntimeDiagnostics.toAgentDiagnostics(): RuntimeDiagnostics =
 
 fun LocalRuntimeStatus.toHostState(): HostState =
     when (this) {
-        LocalRuntimeStatus.NotInstalled, is LocalRuntimeStatus.UnsupportedAbi -> HostState.Unavailable(toString())
+        LocalRuntimeStatus.NotInstalled -> HostState.Unavailable("Runtime is not installed")
+        is LocalRuntimeStatus.UnsupportedAbi -> HostState.Unavailable("Unsupported ABI: $abi")
         is LocalRuntimeStatus.Installing, is LocalRuntimeStatus.Starting, is LocalRuntimeStatus.Updating -> HostState.Connecting
         is LocalRuntimeStatus.Stopped -> HostState.Disconnected
         is LocalRuntimeStatus.Ready -> HostState.Connected(version)

@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -118,7 +118,13 @@ class RuntimeActivityRepository(
     private suspend fun streamEvents(target: RuntimeTarget) {
         val backend = registry.selectedBackend.value?.takeIf { it.descriptor.id == target.id }
         val source =
-            backend?.let { flow { emitAll(it.events()) }.mapNotNull { (it as? AgentEvent.Protocol)?.event } }
+            backend?.let {
+                flow { emitAll(it.events()) }.map { event ->
+                    when (event) {
+                        is AgentEvent.Protocol -> event.event
+                    }
+                }
+            }
                 ?: flow { emitAll(target.events()) }
         source
             .retryWhen { error, attempt ->

@@ -21,7 +21,7 @@ class LegacyOpenCodeBackendAdapter(
     override val driver: AgentDriver = OpenCodeAgentDriver(legacyBackend),
 ) : AgentBackend {
     override val descriptor: AgentDescriptor = driver.descriptor
-    override val capabilities = driver.capabilities
+    override val capabilities = host.capabilities
 
     override suspend fun health(): Result<RuntimeHealth> = host.health()
 
