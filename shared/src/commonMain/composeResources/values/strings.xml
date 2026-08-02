@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">SmaCode</string>
+    <string name="remote_runtime_enabled">Remote runtime available</string>
+    <string name="local_runtime_enabled">Local runtime available</string>
+    <string name="local_runtime_disabled">Local runtime unavailable on this build</string>
+</resources>

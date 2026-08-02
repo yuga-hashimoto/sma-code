@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 rootProject.name = "SmaCode"
 include(":app")
 include(":benchmark")
+include(":shared")
