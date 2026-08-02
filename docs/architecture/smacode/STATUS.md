@@ -10,15 +10,18 @@
 
 ## Current branch
 
-`refactor/smacode-shared-api-models`
+`refactor/smacode-agent-backend`
 
 ## Current scope
 
 - Issue #2, the KMP foundation, is complete.
 - PR #9 (`feat: establish SmaCode KMP foundation`) is merged.
-- Issue #3 is the current shared API models migration. Its implementation, final review and initial PR #10 CI are complete; merge is pending the docs-only CI rerun.
-- Latest implementation commit: `2e04c72` (`fix: make common test names Kotlin Native compatible`).
-- Branch base: merged PR #9 commit `60cdaba` (`Merge pull request #9 from yuga-hashimoto/feat/smacode-kmp-foundation`).
+- Issue #3 is complete; PR #10 is merged.
+- Issue #4 implementation, independent-review hardening, PR #11, and initial CI are complete; merge is pending the docs-only CI rerun.
+- Issue #4 title: `SmaCode Issue #4: Agent Backend and Runtime Host Adapters`.
+- Issue #4 merge state: not merged; implementation and hardening commits are `106840e`, `2537fd6`, `ca7efc3`, `29fb7da`, `e9e8fd9`, `4de7317`, and `9f57a77`.
+- Latest implementation commit: `9f57a77` (`test: cover all legacy workspace locations`).
+- Branch base: merged PR #10 commit `7bd2a3b`.
 
 ## Pull requests
 
@@ -33,8 +36,14 @@
 - PR #10: `https://github.com/yuga-hashimoto/sma-code/pull/10`
   - title: `refactor: move shared API models, events and stream parsers to commonMain`
   - issue: closes #3
-  - state: open, mergeable and clean before this status-only update
+  - state: merged
+  - merge commit: `7bd2a3b`
   - independent final review: Critical 0, Important 0
+- PR #11: `https://github.com/yuga-hashimoto/sma-code/pull/11`
+  - title: `refactor: introduce AgentBackend and runtime host adapters`
+  - issue: closes #4
+  - state: open, mergeable and clean before this status-only update
+  - independent final review after hardening: Critical 0, Important 0, Minor 0
 
 ## Repository and KMP foundation
 
@@ -67,6 +76,23 @@ The following pure code moved from `app` to `shared/src/commonMain`:
 - `RuntimeCapabilities.kt`.
 - `Clock.kt` and `IdGenerator` interfaces.
 
+## Issue #4 completed implementation slice
+
+- Added agent-neutral common contracts for descriptors, capabilities, health/state, sessions, events,
+  diagnostics, typed workspace locations, runtime hosts, drivers, backends, workspace access and
+  platform service ownership boundaries.
+- Added pure OpenCode health/session and legacy capability mappings, preserving `forcesQueue` and
+  unavailable future capabilities.
+- Added Android legacy OpenCode driver/backend, runtime-host, workspace-access and runtime-target
+  backend adapters without removing or deprecating `OpenCodeBackend` or `RuntimeTarget`.
+- Added the narrow `AndroidProotRuntimeHost` facade with injected lifecycle and diagnostics functions;
+  local installer, manager, service, updater, rollback and recovery owners remain unchanged.
+- Exposed parallel `AgentBackend` and selected-backend flows from `RuntimeRegistry` while retaining
+  target ordering, selection persistence, fallback and unusable-profile behavior.
+- Added common catalog health/session/workspace views and common activity event subscription while
+  retaining legacy provider, prompt, message, permission, question, file, VCS and UI callers.
+- Added `scripts/check_agent_backend_boundaries.py` alongside the existing common boundary guard.
+
 Platform implementations are present in both platform source sets:
 
 - `shared/src/androidMain/.../SystemEpochClock.kt` and `UuidIdGenerator.kt`.
@@ -83,22 +109,24 @@ Platform implementations are present in both platform source sets:
 
 ## Common test coverage
 
-The 79 `shared` JVM `commonTest` tests cover valid, malformed, partial and unknown event/stream-JSON payloads. Android tests targeting moved code were replaced by equivalent common contract tests.
+The 79-test shared baseline remains green; Issue #4 now has 7 contract tests for a total of 86 shared JVM tests. Android tests are 540 total, including review regression coverage.
 
 ## Local verification
 
 - `scripts/check_shared_common_bounds.py` boundary guard exists and passes.
+- `scripts/check_agent_backend_boundaries.py` boundary guard exists and passes.
 - Android debug build passes.
 - Android lint passes.
 - Spotless passes.
 - detekt passes.
-- App JVM tests: 531 passed.
-- Shared JVM tests: 79 passed.
+- App JVM tests: 540 passed (531 baseline + 9 Issue #4 review tests).
+- Shared JVM tests: 86 passed (79 baseline + 7 Issue #4 tests).
 - `iosX64` debug framework link passes.
 - `iosArm64` debug framework link passes.
 - `iosSimulatorArm64` debug framework link passes.
-- Kotlin/Native test sources compile and the test binary links locally after removing comma characters from two test names.
-- Local Kotlin/Native test execution cannot select a device: `xcrun simctl` reports iOS 26.4 with zero available devices, and `~/Library/Developer/CoreSimulator` is symlinked to `/Volumes/MOVESPEED/Developer/CoreSimulator`.
+- Kotlin/Native test sources compile and the test binary links locally.
+- `:shared:iosSimulatorArm64Test` was attempted but is environment-blocked: Xcode 26.4 reports that
+  simulator tests for `ios_simulator_arm64` are unsupported because the requested SDK is unavailable.
 
 ## CI verification
 
@@ -110,7 +138,14 @@ The 79 `shared` JVM `commonTest` tests cover valid, malformed, partial and unkno
   - Xcode project regeneration and property-list validation passed;
   - unsigned iOS Simulator app build passed;
   - Kotlin/Native Simulator tests executed and passed on the GitHub-hosted temporary Simulator.
-- The docs-only status update still requires its CI rerun before merge.
+- PR #11 Android CI run `30753843352` passed static analysis, lint, shared tests, Android tests and debug APK build.
+- PR #11 commitlint run `30753843361` passed.
+- PR #11 iOS and KMP CI run `30753843365` passed in 11m35s:
+  - 86 shared tests passed on the JVM;
+  - all three Apple framework links passed;
+  - Xcode project regeneration, property-list validation and unsigned iOS Simulator app build passed;
+  - 86 Kotlin/Native tests executed and passed on the GitHub-hosted temporary Simulator.
+- This status-only update requires its CI rerun before merge.
 
 ## Unverified runtime and device behavior
 
@@ -118,6 +153,7 @@ The 79 `shared` JVM `commonTest` tests cover valid, malformed, partial and unkno
 - Claude Code local runtime: compiled and JVM tests passed; live runtime behavior is unverified.
 - Antigravity local runtime: compiled and JVM tests passed; live runtime behavior is unverified.
 - Android physical-device behavior: not tested.
+- Android local PRoot install/start/update/rollback/recovery and foreground-service smoke behavior: not physically tested; the Issue #4 facade is function-injected and delegates to existing owners.
 - Android UI behavior: not physically tested.
 - iOS app UI launch and interaction: not tested.
 - iOS physical-device behavior: not tested.
@@ -125,7 +161,7 @@ The 79 `shared` JVM `commonTest` tests cover valid, malformed, partial and unkno
 
 ## Verification still required
 
-- Confirm the docs-only PR #10 CI rerun remains green and merge PR #10.
+- Confirm the status-only PR #11 CI rerun remains green and merge PR #11.
 - Android physical smoke and regression testing.
 - iOS app launch and interaction on a usable Simulator.
 - iOS physical-device build, signing and launch.
@@ -137,7 +173,7 @@ The 79 `shared` JVM `commonTest` tests cover valid, malformed, partial and unkno
 
 ## Next exact task
 
-Confirm the docs-only PR #10 CI rerun, merge PR #10, update `origin/main`, then create fresh `refactor/smacode-agent-backend` for Issue #4.
+Confirm the status-only PR #11 CI rerun, merge PR #11, update `origin/main`, then create fresh `feat/smacode-ktor-client` for Issue #5.
 
 ## VM PoC verification
 

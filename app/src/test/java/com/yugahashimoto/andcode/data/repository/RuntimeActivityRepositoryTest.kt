@@ -322,6 +322,28 @@ class RuntimeActivityRepositoryTest {
         }
 
     @Test
+    fun `protocol events retain source order while updating activity state`() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val target = FakeTarget(requireConnected = false)
+            val registry =
+                RuntimeRegistry(
+                    store = FakeStore(selectedRuntimeId = target.id),
+                    localTarget = target,
+                    remoteFactory = { error("unused") },
+                )
+            val repository = RuntimeActivityRepository(registry, TestScope(dispatcher))
+            advanceUntilIdle()
+
+            target.eventFlow.emit(OpenCodeEvent.MessagePartDelta("ses_1", "msg_1", "part_1", "text", "Hello"))
+            target.eventFlow.emit(OpenCodeEvent.SessionIdle("ses_1"))
+            advanceUntilIdle()
+
+            assertEquals(setOf("ses_1"), repository.state.value.completedSessionIds)
+            assertTrue(repository.state.value.activeSessionIds.isEmpty())
+        }
+
+    @Test
     fun `session idle suppresses the completion callback for subagent sessions`() =
         runTest {
             val dispatcher = StandardTestDispatcher(testScheduler)

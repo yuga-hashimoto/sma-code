@@ -1,5 +1,6 @@
 package com.yugahashimoto.andcode.data.repository
 
+import com.yugahashimoto.andcode.agent.AgentEvent
 import com.yugahashimoto.andcode.core.api.OpenCodeEvent
 import com.yugahashimoto.andcode.core.api.PermissionRequest
 import com.yugahashimoto.andcode.core.api.QuestionRequest
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -43,7 +45,7 @@ data class RuntimeActivityState(
 )
 
 class RuntimeActivityRepository(
-    registry: RuntimeRegistry,
+    private val registry: RuntimeRegistry,
     scope: CoroutineScope,
     private val retryDelayMillis: Long = 2_000L,
     private val maxRetryDelayMillis: Long = 30_000L,
@@ -114,7 +116,17 @@ class RuntimeActivityRepository(
     }
 
     private suspend fun streamEvents(target: RuntimeTarget) {
-        flow { emitAll(target.events()) }
+        val backend = registry.selectedBackend.value?.takeIf { it.descriptor.id == target.id }
+        val source =
+            backend?.let {
+                flow { emitAll(it.events()) }.map { event ->
+                    when (event) {
+                        is AgentEvent.Protocol -> event.event
+                    }
+                }
+            }
+                ?: flow { emitAll(target.events()) }
+        source
             .retryWhen { error, attempt ->
                 mutableState.update {
                     it.copy(

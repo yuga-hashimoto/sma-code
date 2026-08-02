@@ -1,6 +1,8 @@
 package com.yugahashimoto.andcode.runtime
 
+import com.yugahashimoto.andcode.agent.AgentBackend
 import com.yugahashimoto.andcode.data.connection.ConnectionProfile
+import com.yugahashimoto.andcode.runtime.agent.LegacyRuntimeTargetBackendAdapter
 import com.yugahashimoto.andcode.runtime.remote.RemoteRuntimeTarget
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,8 +28,13 @@ class RuntimeRegistry(
     private val mutableTargets = MutableStateFlow(buildTargets())
     val targets: StateFlow<List<RuntimeTarget>> = mutableTargets.asStateFlow()
 
+    private val mutableBackends = MutableStateFlow(mutableTargets.value.map(::backendFor))
+    val backends: StateFlow<List<AgentBackend>> = mutableBackends.asStateFlow()
+
     private val mutableSelected = MutableStateFlow(resolveSelected(mutableTargets.value))
     val selected: StateFlow<RuntimeTarget?> = mutableSelected.asStateFlow()
+    private val mutableSelectedBackend = MutableStateFlow(mutableSelected.value?.let(::backendFor))
+    val selectedBackend: StateFlow<AgentBackend?> = mutableSelectedBackend.asStateFlow()
 
     fun remoteProfiles(): List<ConnectionProfile> = store.connections()
 
@@ -64,6 +71,7 @@ class RuntimeRegistry(
         if (id != null && target == null) return false
         store.selectedRuntimeId = id
         mutableSelected.value = target
+        mutableSelectedBackend.value = target?.let(::backendFor)
         return true
     }
 
@@ -100,6 +108,7 @@ class RuntimeRegistry(
             selectedBefore == null -> select(profile.id)
             else -> {
                 mutableSelected.value = resolveSelected(mutableTargets.value)
+                mutableSelectedBackend.value = mutableSelected.value?.let(::backendFor)
                 false
             }
         }
@@ -115,12 +124,14 @@ class RuntimeRegistry(
             select(fallback)
         } else {
             mutableSelected.value = resolveSelected(mutableTargets.value)
+            mutableSelectedBackend.value = mutableSelected.value?.let(::backendFor)
         }
     }
 
     fun refresh() {
         rebuildTargets()
         mutableSelected.value = resolveSelected(mutableTargets.value)
+        mutableSelectedBackend.value = mutableSelected.value?.let(::backendFor)
     }
 
     private fun buildTargets(): List<RuntimeTarget> {
@@ -143,7 +154,10 @@ class RuntimeRegistry(
 
     private fun rebuildTargets() {
         mutableTargets.value = buildTargets()
+        mutableBackends.value = mutableTargets.value.map(::backendFor)
     }
+
+    private fun backendFor(target: RuntimeTarget): AgentBackend = LegacyRuntimeTargetBackendAdapter(target)
 
     // A stored id that resolves to nothing (connection deleted elsewhere, or an endpoint that no
     // longer builds) yields no selection rather than a substitute: the local runtime may not even
