@@ -27,11 +27,23 @@ actual fun platformHttpClient(config: TransportConfig): HttpClient =
         }
         engine {
             config.pinSha256?.takeIf { config.baseUrl.startsWith("https://", true) }?.let { pin ->
-                val host = config.baseUrl.substringAfter("://").substringBefore('/').substringBefore(':')
+                val host = pinHost(config) ?: return@let
                 config { certificatePinner(CertificatePinner.Builder().add(host, "sha256/$pin").build()) }
             }
         }
     }
+
+private fun pinHost(config: TransportConfig): String? {
+    val endpoint = config.normalizedEndpoint.getOrNull() ?: return null
+    val hostPort = endpoint.substringAfter("://").substringBefore('/')
+    val host =
+        if (hostPort.startsWith("[")) {
+            hostPort.takeIf { ']' in it }?.substring(1, hostPort.indexOf(']'))
+        } else {
+            hostPort.substringBefore(':')
+        }
+    return host?.takeIf { it.isNotBlank() }
+}
 
 actual fun platformTransport(config: TransportConfig): KtorOpenCodeTransport {
     val client = platformHttpClient(config)

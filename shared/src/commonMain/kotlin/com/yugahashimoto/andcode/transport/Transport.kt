@@ -40,6 +40,8 @@ sealed class TransportError(
 
     class Tls(operation: String) : TransportError("TLS verification failed", operation = operation)
 
+    class EndpointRejected(operation: String) : TransportError("Endpoint is not a valid HTTPS or trusted-LAN HTTP URL", operation = operation)
+
     class Unknown(operation: String) : TransportError("Transport request failed", operation = operation)
 }
 

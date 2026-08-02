@@ -21,10 +21,16 @@ class KtorOpenCodeApiClient private constructor(private val api: SharedOpenCodeA
     fun events(): Flow<OpenCodeEvent> = api.events()
 
     companion object {
+        /**
+         * Constructing a client must never throw, matching the legacy [OpenCodeApiClient]
+         * contract: the endpoint is normalized with the shared [com.yugahashimoto.andcode.transport.TransportUrl]
+         * rules inside the transport, and an endpoint those rules reject surfaces as a typed
+         * failed request rather than an exception escaping into a UI callback.
+         */
         fun from(profile: ConnectionProfile): KtorOpenCodeApiClient {
             val config =
                 TransportConfig(
-                    baseUrl = profile.baseUrl.trimEnd('/') + "/",
+                    baseUrl = profile.baseUrl,
                     pinSha256 = profile.pinSha256?.takeIf { it.isNotBlank() },
                     auth =
                         profile.password?.takeIf {

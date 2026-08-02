@@ -1,15 +1,5 @@
 package com.yugahashimoto.andcode.transport
 
-import kotlinx.serialization.Serializable
-
-@Serializable
-data class TransportConnection(
-    val baseUrl: String,
-    val username: String = "opencode",
-    val insecureLanAllowed: Boolean = false,
-    val pinSha256: String? = null,
-)
-
 sealed interface AuthMaterial {
     data object None : AuthMaterial
 
@@ -29,7 +19,7 @@ data class TimeoutPolicy(
 data class RetryPolicy(
     val initialDelayMillis: Long = 500,
     val maxDelayMillis: Long = 15_000,
-    val maxAttempts: Int = Int.MAX_VALUE,
+    val maxAttempts: Int = 10,
 )
 
 data class ApiVersionPolicy(
@@ -50,24 +40,11 @@ data class TransportConfig(
     val apiVersion: ApiVersionPolicy = ApiVersionPolicy(),
     val redaction: RedactionPolicy = RedactionPolicy(),
 ) {
-    init {
-        val endpoint = baseUrl.trim()
-        require(endpoint.startsWith("https://", ignoreCase = true) || trustedCleartextEndpoint(endpoint)) {
-            "Transport endpoints must use HTTPS or an explicitly trusted LAN HTTP host"
-        }
-    }
-}
-
-private fun trustedCleartextEndpoint(url: String): Boolean {
-    if (!url.startsWith("http://", ignoreCase = true)) return false
-    val host = url.substringAfter("://").substringBefore('/').substringBefore(':').lowercase()
-    if (host == "localhost" || host.endsWith(".local")) return true
-    val labels = host.split('.')
-    if (labels.size != 4 || labels.any { it.isEmpty() || it.toIntOrNull() !in 0..255 }) return false
-    val octets = labels.map { it.toInt() }
-    return octets[0] == 10 || octets[0] == 127 ||
-        (octets[0] == 169 && octets[1] == 254) ||
-        (octets[0] == 172 && octets[1] in 16..31) ||
-        (octets[0] == 192 && octets[1] == 168) ||
-        (octets[0] == 100 && octets[1] in 64..127)
+    /**
+     * The endpoint normalized with the legacy [TransportUrl] semantics, resolved lazily.
+     * Constructing a config must never throw; an endpoint the rules reject surfaces as a typed
+     * [TransportError.EndpointRejected] request failure instead of an exception escaping into a
+     * UI callback.
+     */
+    val normalizedEndpoint: Result<String> by lazy { TransportUrl.normalize(baseUrl) }
 }

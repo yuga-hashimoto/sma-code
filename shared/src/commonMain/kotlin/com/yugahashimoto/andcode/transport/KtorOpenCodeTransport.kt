@@ -29,7 +29,7 @@ class KtorOpenCodeTransport(
     private val client: HttpClient = HttpClient(engine),
     private val delayMillis: suspend (Long) -> Unit = { delay(it) },
 ) : RestTransport, SseTransport {
-    private val baseUrl = config.baseUrl.trimEnd('/') + "/"
+    private val endpoint: String? = config.normalizedEndpoint.getOrNull()?.let { it.trimEnd('/') + "/" }
 
     @Volatile private var currentDiagnostics = diagnostics("idle", null, null)
     override val diagnostics: ConnectionDiagnostics get() = currentDiagnostics
@@ -51,10 +51,11 @@ class KtorOpenCodeTransport(
         body: String?,
         query: List<Pair<String, String>>,
     ): TransportResponse {
+        val base = endpoint ?: throw TransportError.EndpointRejected(path)
         val operation = path.substringBefore('/')
         try {
             val response =
-                client.request(url(path, query)) {
+                client.request(url(base, path, query)) {
                     this.method = method
                     header(HttpHeaders.Accept, ContentType.Application.Json.toString())
                     authHeaders()
@@ -81,6 +82,7 @@ class KtorOpenCodeTransport(
 
     override fun stream(path: String): Flow<SseEvent> =
         channelFlow {
+            val base = endpoint ?: throw TransportError.EndpointRejected(path)
             var selectedPath = path
             var attempt = 0
             var reconnects = 0
@@ -88,7 +90,7 @@ class KtorOpenCodeTransport(
                 currentDiagnostics = diagnostics("connecting", selectedPath, null, reconnects)
                 try {
                     val response =
-                        client.request(url(selectedPath)) {
+                        client.request(url(base, selectedPath)) {
                             method = HttpMethod.Get
                             header(HttpHeaders.Accept, "text/event-stream")
                             header(HttpHeaders.CacheControl, "no-cache")
@@ -142,10 +144,11 @@ class KtorOpenCodeTransport(
         }.buffer(512)
 
     private fun url(
+        base: String,
         path: String,
         query: List<Pair<String, String>> = emptyList(),
     ): String =
-        URLBuilder(baseUrl + path.trimStart('/')).apply {
+        URLBuilder(base + path.trimStart('/')).apply {
             query.forEach { parameters.append(it.first, it.second) }
         }.buildString()
 
@@ -228,22 +231,25 @@ class KtorOpenCodeTransport(
         path: String?,
         status: Int?,
         reconnects: Int = 0,
-    ) = ConnectionDiagnostics(
-        host = baseUrl.substringAfter("://").substringBefore('/').substringBefore(':'),
-        port = null,
-        scheme = baseUrl.substringBefore("://"),
-        engine = client.engine::class.simpleName ?: "ktor",
-        authScheme =
-            when (config.auth) {
-                AuthMaterial.None -> "none"
-                is AuthMaterial.Basic -> "basic"
-                is AuthMaterial.Bearer -> "bearer"
-                is AuthMaterial.ApiKey -> "api-key"
-            },
-        apiVersion = config.apiVersion.observedVersion,
-        streamPath = path,
-        streamState = state,
-        lastErrorStatus = status,
-        reconnectCount = reconnects,
-    )
+    ): ConnectionDiagnostics {
+        val base = endpoint ?: config.baseUrl
+        return ConnectionDiagnostics(
+            host = base.substringAfter("://").substringBefore('/').substringBefore(':'),
+            port = null,
+            scheme = base.substringBefore("://"),
+            engine = client.engine::class.simpleName ?: "ktor",
+            authScheme =
+                when (config.auth) {
+                    AuthMaterial.None -> "none"
+                    is AuthMaterial.Basic -> "basic"
+                    is AuthMaterial.Bearer -> "bearer"
+                    is AuthMaterial.ApiKey -> "api-key"
+                },
+            apiVersion = config.apiVersion.observedVersion,
+            streamPath = path,
+            streamState = state,
+            lastErrorStatus = status,
+            reconnectCount = reconnects,
+        )
+    }
 }
