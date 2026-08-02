@@ -82,6 +82,9 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Validate SmaCode branding and compatibility
+        run: python scripts/check_smacode_bootstrap.py
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
@@ -130,7 +133,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: and-code-debug
+          name: sma-code-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
@@ -138,6 +141,6 @@ jobs:
         if: github.event_name == 'push'
         uses: actions/upload-artifact@v4
         with:
-          name: and-code-release-unsigned
+          name: sma-code-release-unsigned
           path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error

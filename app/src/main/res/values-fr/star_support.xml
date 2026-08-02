@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="github_star_prompt_title">Soutenir AndCode ?</string>
-    <string name="github_star_prompt_body">AndCode est open source. Si l’application vous est utile, une étoile GitHub aide à poursuivre son développement.</string>
-    <string name="github_star_second_prompt_title">AndCode vous a été utile ?</string>
-    <string name="github_star_second_prompt_body">Si votre première tâche s’est bien passée, pensez à soutenir AndCode avec une étoile GitHub.</string>
+    <string name="github_star_prompt_title">Soutenir SmaCode ?</string>
+    <string name="github_star_prompt_body">SmaCode est open source. Si l’application vous est utile, une étoile GitHub aide à poursuivre son développement.</string>
+    <string name="github_star_second_prompt_title">SmaCode vous a été utile ?</string>
+    <string name="github_star_second_prompt_body">Si votre première tâche s’est bien passée, pensez à soutenir SmaCode avec une étoile GitHub.</string>
     <string name="github_star_count">%1$d étoiles GitHub</string>
     <string name="github_star_action">Mettre une étoile sur GitHub</string>
     <string name="github_star_later">Plus tard</string>
     <string name="github_star_not_now">Pas maintenant</string>
-    <string name="github_star_verified">Merci d’avoir étoilé AndCode !</string>
-    <string name="github_star_thanks_snackbar">Merci pour l’étoile GitHub ! Elle aide AndCode à progresser.</string>
+    <string name="github_star_verified">Merci d’avoir étoilé SmaCode !</string>
+    <string name="github_star_thanks_snackbar">Merci pour l’étoile GitHub ! Elle aide SmaCode à progresser.</string>
     <string name="github_support_button">Soutenir</string>
-    <string name="github_support_title">Soutenir AndCode</string>
-    <string name="github_support_body">AndCode est un projet open source. Ajoutez une étoile, consultez le code ou signalez un problème.</string>
+    <string name="github_support_title">Soutenir SmaCode</string>
+    <string name="github_support_body">SmaCode est un projet open source. Ajoutez une étoile, consultez le code ou signalez un problème.</string>
     <string name="github_repo_action">Dépôt GitHub</string>
     <string name="github_issue_action">Signaler un problème</string>
     <string name="github_license_action">Licence</string>

@@ -3,11 +3,11 @@
 #
 # Usage:
 #   adb shell                             # on the host, then inside the device
-#   sh /sdcard/and-code/battery_benchmark.sh
+#   sh /sdcard/sma-code/battery_benchmark.sh
 #
 # Requirements on the device:
 #   - termux or another shell that has `dumpsys`, `top`, `du`
-#   - AndCode installed with the local runtime ready
+#   - SmaCode installed with the local runtime ready
 #
 # Manual alternative: open Android Studio Profiler and record the same metrics.
 
@@ -30,10 +30,10 @@ snapshot() {
     du -sh /data/data/com.yugahashimoto.androidcode/files/runtime 2>/dev/null || true
     du -sh /data/data/com.yugahashimoto.androidcode/files/runtime/logs 2>/dev/null || true
     echo
-  } | tee -a "and-code-benchmark-${stamp%%[+ ]*}.log"
+  } | tee -a "smacode-benchmark-${stamp%%[+ ]*}.log"
 }
 
-echo "Starting AndCode benchmark."
+echo "Starting SmaCode benchmark."
 echo "Idle: ${IDLE_MINUTES} min  Chat: ${CHAT_MINUTES} min"
 snapshot "before-idle"
 
@@ -48,4 +48,4 @@ echo "Sleeping for ${CHAT_MINUTES} minutes..."
 sleep "$((CHAT_MINUTES * 60))"
 
 snapshot "after-chat"
-echo "Done. Collect and-code-benchmark-*.log and copy values into docs/device-matrix.md"
+echo "Done. Collect smacode-benchmark-*.log and copy values into docs/device-matrix.md"

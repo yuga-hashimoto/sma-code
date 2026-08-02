@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Network Security Configuration for AndCode.
+  Network Security Configuration for SmaCode.
 
   Cleartext (HTTP) is required because the app connects to local runtimes
   on arbitrary LAN IPs (192.168.x.x, 10.x.x.x, 172.16-31.x.x), Tailscale

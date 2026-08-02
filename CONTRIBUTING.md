@@ -1,4 +1,4 @@
-# Contributing to AndCode
+# Contributing to SmaCode
 
 Thank you for your interest in contributing!
 

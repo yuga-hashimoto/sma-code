@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="github_star_prompt_title">هل تدعم AndCode؟</string>
-    <string name="github_star_prompt_body">AndCode مشروع مفتوح المصدر. إذا كان مفيدًا لك، فإن إضافة نجمة على GitHub تساعد في استمرار التطوير.</string>
-    <string name="github_star_second_prompt_title">هل كان AndCode مفيدًا؟</string>
-    <string name="github_star_second_prompt_body">إذا نجحت مهمتك الأولى، ففكّر في دعم AndCode بنجمة على GitHub.</string>
+    <string name="github_star_prompt_title">هل تدعم SmaCode؟</string>
+    <string name="github_star_prompt_body">SmaCode مشروع مفتوح المصدر. إذا كان مفيدًا لك، فإن إضافة نجمة على GitHub تساعد في استمرار التطوير.</string>
+    <string name="github_star_second_prompt_title">هل كان SmaCode مفيدًا؟</string>
+    <string name="github_star_second_prompt_body">إذا نجحت مهمتك الأولى، ففكّر في دعم SmaCode بنجمة على GitHub.</string>
     <string name="github_star_count">%1$d نجمة على GitHub</string>
     <string name="github_star_action">أضف نجمة على GitHub</string>
     <string name="github_star_later">لاحقًا</string>
     <string name="github_star_not_now">ليس الآن</string>
-    <string name="github_star_verified">شكرًا لإضافة نجمة إلى AndCode!</string>
-    <string name="github_star_thanks_snackbar">شكرًا على نجمة GitHub! إنها تساعد AndCode على التحسن.</string>
+    <string name="github_star_verified">شكرًا لإضافة نجمة إلى SmaCode!</string>
+    <string name="github_star_thanks_snackbar">شكرًا على نجمة GitHub! إنها تساعد SmaCode على التحسن.</string>
     <string name="github_support_button">ادعم</string>
-    <string name="github_support_title">ادعم AndCode</string>
-    <string name="github_support_body">AndCode مشروع مفتوح المصدر. يمكنك إضافة نجمة أو تصفح الشفرة أو الإبلاغ عن مشكلة.</string>
+    <string name="github_support_title">ادعم SmaCode</string>
+    <string name="github_support_body">SmaCode مشروع مفتوح المصدر. يمكنك إضافة نجمة أو تصفح الشفرة أو الإبلاغ عن مشكلة.</string>
     <string name="github_repo_action">مستودع GitHub</string>
     <string name="github_issue_action">الإبلاغ عن مشكلة</string>
     <string name="github_license_action">الترخيص</string>

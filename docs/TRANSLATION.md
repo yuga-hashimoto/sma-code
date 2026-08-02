@@ -2,10 +2,10 @@
 
 ## Contributing via Weblate
 
-The easiest way to contribute translations is through our [Weblate instance](https://hosted.weblate.org/projects/and-code/).
+SmaCode currently inherits the [Weblate project](https://hosted.weblate.org/projects/and-code/) created for AndCode. The external project slug and display name remain unchanged until that service is migrated.
 
 1. Create a free Weblate account (or use GitHub/Google sign-in).
-2. Navigate to the **AndCode** project.
+2. Navigate to the inherited **AndCode** project.
 3. Pick a language and start translating strings.
 4. Weblate automatically opens a pull request with your changes.
 

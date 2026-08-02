@@ -60,7 +60,7 @@ class LocalRuntimeReleaseClientTest {
             assertEquals(57_000_000, available.release.asset.sizeBytes)
             val request = server.takeRequest()
             assertEquals("application/vnd.github+json", request.getHeader("Accept"))
-            assertEquals("AndCode", request.getHeader("User-Agent"))
+            assertEquals("SmaCode", request.getHeader("User-Agent"))
         }
 
     @Test

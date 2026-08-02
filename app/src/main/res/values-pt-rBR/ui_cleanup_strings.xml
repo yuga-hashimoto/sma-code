@@ -54,6 +54,6 @@
     <string name="wake_word_notification_title">Palavra de ativação ativa</string>
     <string name="wake_word_notification_text">Ouvindo \"hey Mycroft\"…</string>
     <string name="wake_word_notification_stop">Parar</string>
-    <string name="wake_word_requires_assistant">Defina o AndCode como assistente padrão antes de ativar a palavra de ativação.</string>
+    <string name="wake_word_requires_assistant">Defina o SmaCode como assistente padrão antes de ativar a palavra de ativação.</string>
     <string name="wake_word_start_failed">Não foi possível iniciar a detecção da palavra de ativação.</string>
 </resources>
