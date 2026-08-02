@@ -7,6 +7,8 @@ import com.yugahashimoto.andcode.core.api.OpenCodeModelReference
 import com.yugahashimoto.andcode.core.api.OpenCodePart
 import com.yugahashimoto.andcode.core.api.OpenCodeTime
 import com.yugahashimoto.andcode.core.api.PromptAttachment
+import com.yugahashimoto.andcode.core.api.SystemEpochClock
+import com.yugahashimoto.andcode.core.api.UuidIdGenerator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -223,7 +225,7 @@ class AntigravityRuntime(
                                 )
                             }.start()
                     processes[sessionId] = process
-                    val parser = AntigravityStreamJsonParser(sessionId, json)
+                    val parser = AntigravityStreamJsonParser(sessionId, json, SystemEpochClock, UuidIdGenerator)
                     val record0 = records[sessionId] ?: AntigravitySessionRecord(sessionId, null, workspace)
                     val turnNow = System.currentTimeMillis()
                     val userId = "$sessionId-user-${record0.lastStep}"

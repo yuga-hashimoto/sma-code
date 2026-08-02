@@ -1,5 +1,7 @@
 package com.yugahashimoto.andcode.runtime.local
 
+import com.yugahashimoto.andcode.core.api.Clock
+import com.yugahashimoto.andcode.core.api.IdGenerator
 import com.yugahashimoto.andcode.core.api.OpenCodeEvent
 import com.yugahashimoto.andcode.core.api.OpenCodeMessage
 import com.yugahashimoto.andcode.core.api.OpenCodeMessageInfo
@@ -10,7 +12,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
-import java.util.UUID
 
 /**
  * Translates one line of `agy --output-format stream-json` into app events.
@@ -29,6 +30,8 @@ import java.util.UUID
 class AntigravityStreamJsonParser(
     private val sessionId: String,
     private val json: Json,
+    private val clock: Clock,
+    private val idGenerator: IdGenerator,
 ) {
     /** What the runtime should do with a parsed line, beyond emitting [events]. */
     data class Parsed(
@@ -138,7 +141,7 @@ class AntigravityStreamJsonParser(
         // The deltas still drive the on-screen streaming until this MessagePartUpdated overwrites them.
         val finalText = result.string("response")?.takeIf { it.isNotEmpty() } ?: text.toString()
         val textPart = OpenCodePart(id = "$id-text", sessionId = sessionId, messageId = id, type = "text", text = finalText)
-        val now = System.currentTimeMillis()
+        val now = clock.nowEpochMillis()
         val message =
             OpenCodeMessage(
                 OpenCodeMessageInfo(id, sessionId, "assistant", OpenCodeTime(now, now, now), agent = "antigravity"),
@@ -160,7 +163,7 @@ class AntigravityStreamJsonParser(
             ?: error.toString()
     }
 
-    private fun stableMessageId(): String = messageId ?: "agy-${UUID.randomUUID()}".also { messageId = it }
+    private fun stableMessageId(): String = messageId ?: "agy-${idGenerator.newId()}".also { messageId = it }
 
     private companion object {
         fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
