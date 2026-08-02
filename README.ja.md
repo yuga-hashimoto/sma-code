@@ -1,8 +1,11 @@
-# AndCode
+# SmaCode
+
+> [!NOTE]
+> このリポジトリは、AndCodeからGit履歴とAndroidの互換性識別子を引き継いだ独立プロジェクトです。Android版は既存コードと互換性識別子を維持し、iOS RemoteクライアントとKMP共通化を段階的に実装します。[移行状況](docs/architecture/smacode/STATUS.md)と[実現可能性](docs/architecture/smacode/feasibility.md)を参照してください。Gitタグは保持されていますが、GitHub Releaseの添付ファイルは別リポジトリへ自動コピーされないため、SmaCode初回リリースまではソースからビルドしてください。
 
 **AIコーディングエージェントをAndroidのネイティブGUIでローカル実行 — ターミナル不要です。**
 
-AndCodeはAIコーディングエージェントをスマートフォンで使えるようにするネイティブAndroid GUIアプリです。[OpenCode](https://github.com/sst/opencode)、[Claude Code](https://github.com/anthropics/claude-code)、[Google Antigravity](https://github.com/google-antigravity/antigravity-cli)とタッチ操作中心のインターフェースで対話できます — 端末エミュレータもSSHもPCも、オンデバイス実行には一切不要です。PRootによるオンデバイスランタイムか、PC/Mac/Linux上の既存OpenCodeサーバーへのリモート接続で動作します。
+SmaCodeはAIコーディングエージェントをスマートフォンで使えるようにするネイティブAndroid GUIアプリです。[OpenCode](https://github.com/sst/opencode)、[Claude Code](https://github.com/anthropics/claude-code)、[Google Antigravity](https://github.com/google-antigravity/antigravity-cli)とタッチ操作中心のインターフェースで対話できます — 端末エミュレータもSSHもPCも、オンデバイス実行には一切不要です。PRootによるオンデバイスランタイムか、PC/Mac/Linux上の既存OpenCodeサーバーへのリモート接続で動作します。
 
 <p align="center">
   <img src="screenshots/navigation.png" width="240" alt="エージェント・プロジェクト・最近のチャットを表示するナビゲーションドロワー" />
@@ -13,7 +16,7 @@ AndCodeはAIコーディングエージェントをスマートフォンで使�
 </p>
 
 > [!IMPORTANT]
-> AndCodeは独立したオープンソースプロジェクトです。OpenCodeおよびAnthropicとは一切関係ありません。
+> SmaCodeは独立したオープンソースプロジェクトです。OpenCodeおよびAnthropicとは一切関係ありません。
 
 [English README](README.md)
 
@@ -60,7 +63,7 @@ Google Antigravity（`agy`）は同じPRoot環境内でオンデバイス実行�
 
 ## リモートOpenCode
 
-オンデバイスエージェントに加えて、AndCodeは追加機能としてPC/Mac/Linux上のOpenCodeに接続できます：
+オンデバイスエージェントに加えて、SmaCodeは追加機能としてPC/Mac/Linux上のOpenCodeに接続できます：
 
 - **リモート接続** — LANまたはTailscale経由で接続
 - **実行先切り替え** — 会話中でもAndroidローカル／PCリモート間をシームレスに切り替え（ハンドオフ）
@@ -70,7 +73,7 @@ Google Antigravity（`agy`）は同じPRoot環境内でオンデバイス実行�
 
 ### オンデバイス実行（PC不要）
 
-1. [Releases](https://github.com/yuga-hashimoto/and-code/releases/latest)からAPKをインストール
+1. SmaCode初回リリースまでは`./gradlew :app:assembleDebug`でAPKをビルドし、`app/build/outputs/apk/debug/app-debug.apk`をインストール
 2. アプリを開く → **作業先** → **このAndroid端末** → **この端末へセットアップ**
 3. ランタイムのダウンロード・インストールを待つ（約2分）
 4. コーディングエージェントを選択してチャット開始
@@ -110,9 +113,9 @@ OPENCODE_SERVER_PASSWORD='your-strong-password' \
 
 ## 設計資料
 
-- [AndCode v2設計書](docs/superpowers/specs/2026-07-18-opencode-android-v2-design.md)
+- [SmaCodeクロスプラットフォーム設計](docs/architecture/smacode/README.md)
 - [Antigravityエージェント同等機能設計書](docs/superpowers/specs/2026-07-27-antigravity-agent-parity-design.md)
-- [第一完成版の実装計画](docs/superpowers/plans/2026-07-18-initial-mvp.md)
+- [クロスプラットフォーム移行計画](docs/architecture/smacode/migration-plan.md)
 - [Androidローカル実行設計](docs/LOCAL_RUNTIME.md)
 - [Antigravityローカルランタイム](docs/ANTIGRAVITY.md)
 

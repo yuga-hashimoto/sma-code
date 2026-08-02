@@ -6,6 +6,9 @@ GitHub Actions builds `app-release-unsigned.apk`. These are for smoke testing on
 
 ## Signed release APK / AAB (local)
 
+> [!IMPORTANT]
+> The inherited `ANDROID_CODE_*` properties, keystore filename, and key alias are signing compatibility identifiers. Keep them unchanged until the existing Play signing key and upgrade strategy are verified; the user-visible product name is `SmaCode`.
+
 1. Create a keystore (once):
 
 ```bash

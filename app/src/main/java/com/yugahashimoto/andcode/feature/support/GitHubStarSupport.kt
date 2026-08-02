@@ -1,5 +1,6 @@
 package com.yugahashimoto.andcode.feature.support
 
+import com.yugahashimoto.andcode.core.ProductIdentity
 import com.yugahashimoto.andcode.data.connection.SecureSettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -17,9 +18,9 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.atomic.AtomicBoolean
 
-private const val REPOSITORY_PATH = "/repos/yuga-hashimoto/and-code"
-private const val STAR_STATUS_PATH = "/user/starred/yuga-hashimoto/and-code"
-private const val USER_AGENT = "AndCode"
+private const val REPOSITORY_PATH = "/repos/${ProductIdentity.GITHUB_SLUG}"
+private const val STAR_STATUS_PATH = "/user/starred/${ProductIdentity.GITHUB_SLUG}"
+private const val USER_AGENT = ProductIdentity.DISPLAY_NAME
 
 const val GITHUB_STAR_COUNT_CACHE_TTL_MS = 6 * 60 * 60 * 1000L
 const val GITHUB_STAR_STATUS_CACHE_TTL_MS = 15 * 60 * 1000L

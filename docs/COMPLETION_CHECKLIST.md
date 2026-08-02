@@ -1,6 +1,6 @@
-# AndCode 完成版チェックリスト
+# SmaCode 完成版チェックリスト
 
-基準設計: `docs/superpowers/specs/2026-07-18-opencode-android-v2-design.md`
+基準設計: `docs/architecture/smacode/target-architecture.md`
 
 状態記号:
 
@@ -98,7 +98,7 @@
 - [x] 署名済みRelease APK/AAB手順（docs/RELEASE.md）
 - [ ] Critical / Importantゼロの独立レビュー
 - [ ] `main`へ統合
-- [ ] GitHub公開リポジトリ`and-code`作成・push
+- [x] GitHub公開リポジトリ`sma-code`作成・push
 
 ## 現在の完了判定
 

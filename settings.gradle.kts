@@ -13,6 +13,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "AndCode"
+rootProject.name = "SmaCode"
 include(":app")
 include(":benchmark")
