@@ -17,16 +17,21 @@
 - Issue #2, the KMP foundation, is complete.
 - PR #9 (`feat: establish SmaCode KMP foundation`) is merged.
 - Issue #3 is complete; PR #10 is merged.
-- Issue #4 implementation, independent-review hardening, PR #11, and initial CI are complete; merge is pending the docs-only CI rerun.
+- Issue #4 is complete; PR #11 is merged (merge commit `1b537cb`).
 - Issue #4 title: `SmaCode Issue #4: Agent Backend and Runtime Host Adapters`.
-- Issue #4 merge state: not merged; implementation and hardening commits are `106840e`, `2537fd6`, `ca7efc3`, `29fb7da`, `e9e8fd9`, `4de7317`, and `9f57a77`.
-- Issue #5 transport implementation is in progress on this branch. Ktor 3.0.3 shared transport
-  defaults to legacy OkHttp through `OpenCodeTransportFeature`; only health, sessions, session
-  lookup/create, and events are routable through Ktor.
+- Issue #5 transport implementation is complete on this branch pending PR/CI. Ktor 3.0.3 shared
+  transport defaults to legacy OkHttp through `OpenCodeTransportFeature`; only health, sessions,
+  session lookup/create, and events are routable through Ktor, and rollback is a config flip.
 - Ktor 3.0.3 does not publish `io.ktor:ktor-client-sse`; the published `io.ktor:ktor-sse:3.0.3`
-  framing artifact is used with common response-channel decoding.
-- Latest implementation commit: `9f57a77` (`test: cover all legacy workspace locations`).
-- Branch base: merged PR #10 commit `7bd2a3b`.
+  framing artifact is used with common response-channel decoding. Content negotiation is not
+  installed; bodies are decoded with the shared lenient `Json`.
+- Issue #5 independent-review blocking findings (C1-C4, I1-I7) are all fixed with RED/GREEN tests;
+  see `## Issue #5 hardening` below.
+- Latest implementation commits: `1966290`..`c5f18a2` (Base64, no-throw endpoint normalization,
+  SSE timeout exemption, bounded/scoped reconnect, cause-chain platform classification, API
+  version + diagnostics, redaction, fixtures/parity coverage, Android pin construction, and
+  boundary-safe cancellation checks).
+- Branch base: merged PR #11 commit `1b537cb`.
 
 ## Pull requests
 
@@ -47,7 +52,9 @@
 - PR #11: `https://github.com/yuga-hashimoto/sma-code/pull/11`
   - title: `refactor: introduce AgentBackend and runtime host adapters`
   - issue: closes #4
-  - state: open, mergeable and clean before this status-only update
+  - state: merged
+  - merge commit: `1b537cb`
+  - merged at: 2026-08-02T15:42:23Z
   - independent final review after hardening: Critical 0, Important 0, Minor 0
 
 ## Repository and KMP foundation
@@ -114,28 +121,83 @@ Platform implementations are present in both platform source sets:
 
 ## Common test coverage
 
-The 79-test shared baseline remains green; Issue #4 now has 7 contract tests for a total of 86 shared JVM tests. Android tests are 540 total, including review regression coverage.
+The historical baseline is 86 shared and 540 app JVM tests. Issue #5 adds the shared Ktor
+transport contract suite and app adapter/routing/parity coverage. Executed local totals on this
+branch: **202 shared** and **599 app** JVM tests, all passing (see `## Local verification`).
 
-Issue #5 adds four transport contract tests for request/auth capture, HTTP status mapping, SSE
-framing, and global-event fallback. The expected local totals are 90 shared and 540 app tests;
-the historical baseline remains 86 shared and 540 app tests.
+Shared transport coverage includes: request/auth capture, Base64 credential lengths mod 3 = 0/1/2,
+HTTP status matrix (2xx/204-empty/400/401/403/404/409/429/500, unmapped status, Retry-After),
+malformed-JSON and empty-body parse mapping, endpoint normalization with no construction throws,
+SSE framing and fixtures (permission/question/tool/idle/error/abort/unknown), global-to-instance
+fallback, bounded reconnect with attempt reset only after a delivered event, cancellation
+propagation, cause-chain platform error classification, 2,000+ ordered high-volume delivery with a
+slow collector, redaction, diagnostics, API-version recording, and Android certificate-pin
+construction. App coverage includes legacy `OpenCodeUrl` parity (39 cases), adapter construction
+safety, the five-method routing table with flag rollback and debug override, and MockWebServer-vs-
+MockEngine parity for the migrated slice.
+
+## Issue #5 hardening
+
+The independent pre-PR review's blocking findings are all fixed, each with RED-then-GREEN tests:
+
+- C1 Base64: replaced the hand-rolled encoder with `kotlin.io.encoding.Base64`; covered for
+  credential byte lengths mod 3 = 0/1/2 plus UTF-8 and blank-username fallback.
+- C2/I7 SSE timeouts: the event stream disables its own request and socket timeouts per request
+  (OkHttp maps to `readTimeout(0)`, Darwin to an unbounded interval) while REST keeps the legacy
+  15s/120s/30s policy; proven by capability tests and real-socket OkHttp behavior tests.
+- C3 reconnect: bounded by `RetryPolicy.maxAttempts` (default 10); attempt budget resets only after
+  at least one delivered event; clean EOF is `StreamClosed`, distinct from `ConnectionRefused`;
+  Retry-After parses delta-seconds and RFC 1123 HTTP-date and still consumes an attempt; fallback
+  happens once and never for auth errors; cancellation never reconnects or emits synthetic errors.
+- C4 no-throw construction: `TransportConfig` no longer throws; endpoints normalize with exact
+  legacy `OpenCodeUrl` semantics (missing scheme becomes HTTP, trusted IPv4/IPv6 LAN classes) and a
+  rejected endpoint surfaces as typed `TransportError.EndpointRejected`. A 39-case parameterized
+  test proves accept/reject and normalized-string parity with legacy `OpenCodeUrl`.
+- I1 coverage: fixtures under `shared/src/commonTest/resources/transport` (with embedded mirrors
+  for Kotlin/Native and a JVM sync guard) plus the status/timeout/refused/TLS/cancellation,
+  high-volume, redaction, diagnostics, parity and routing tests above.
+- I2 classification: cause-chain walk preferring typed errors, Ktor common timeout types, per-
+  platform adapters (Android JVM exceptions; Darwin `NSURLError` codes), then name heuristics;
+  generic I/O is retryable `Network`. Darwin cases run on the CI simulator via `shared/src/iosTest`.
+- I3 leaks: the stream uses `prepareGet().execute {}` so the call/body is released on fallback,
+  non-2xx, EOF, error and cancellation.
+- I4 diagnostics/API version: `ConnectionDiagnostics` fills host/port/scheme, error category and
+  status, reconnect count, retry timestamp, last connected/event times, and termination reason;
+  `health()` records `OpenCodeHealth.version` into diagnostics via `ApiVersionSink`.
+- I5 redaction: centralized `TransportRedactor` scrubs JSON/quoted/single-quoted secrets,
+  Basic/Bearer header values, and the transport's own literal credentials; sensitive-route
+  suppression matches the legacy full-path check; snippets keep the legacy three-line/240-char
+  shape and are restored on 5xx/other HTTP errors.
+- I6 evidence: this file records executed local counts and gate results; CI run IDs are recorded
+  when the PR opens.
+- M9: `SharedOpenCodeApi.decode` rethrows `CancellationException` before wrapping decode failures.
+- M11: the lifecycle plan documents iOS ATS (effectively HTTPS-only, no ATS exception) and the
+  Darwin no-custom-pinning limitation.
+- Dead code: removed the unused `TransportConnection` DTO and the unused ContentNegotiation
+  installs/dependencies; legacy OkHttp client and dependencies are fully retained for rollback.
 
 ## Local verification
 
-- `scripts/check_shared_common_bounds.py` boundary guard exists and passes.
-- `scripts/check_agent_backend_boundaries.py` boundary guard exists and passes.
-- Android debug build passes.
-- Android lint passes.
-- Spotless passes.
-- detekt passes.
-- App JVM tests: 540 passed (531 baseline + 9 Issue #4 review tests).
-- Shared JVM tests: 86 passed (79 baseline + 7 Issue #4 tests).
-- `iosX64` debug framework link passes.
-- `iosArm64` debug framework link passes.
-- `iosSimulatorArm64` debug framework link passes.
-- Kotlin/Native test sources compile and the test binary links locally.
-- `:shared:iosSimulatorArm64Test` was attempted but is environment-blocked: Xcode 26.4 reports that
-  simulator tests for `ios_simulator_arm64` are unsupported because the requested SDK is unavailable.
+Executed on this branch (macOS, JDK 17, Gradle 8.9):
+
+- `python3 scripts/check_shared_common_bounds.py` — passes.
+- `python3 scripts/check_agent_backend_boundaries.py` — passes.
+- `./gradlew :shared:testDebugUnitTest` — 202 tests, 0 failures, 0 errors.
+- `./gradlew :app:testDebugUnitTest` — 599 tests, 0 failures, 0 errors.
+- `./gradlew spotlessCheck` — passes (after `spotlessApply`).
+- `./gradlew detekt` — passes (root `:detekt` is NO-SOURCE, matching prior CI runs).
+- `./gradlew :app:assembleDebug` — debug APK builds.
+- `./gradlew :app:lintDebug` — passes.
+- `./gradlew :shared:linkDebugFrameworkIosX64 :shared:linkDebugFrameworkIosArm64
+  :shared:linkDebugFrameworkIosSimulatorArm64` — all three links pass.
+- `./gradlew :shared:compileTestKotlinIosX64 :shared:compileTestKotlinIosSimulatorArm64` and
+  `:shared:linkDebugTestIosSimulatorArm64` — Kotlin/Native test sources compile and the test binary
+  links.
+- `./gradlew :shared:iosSimulatorArm64Test` — attempted, environment-blocked locally: Xcode 26.4
+  reports "Xcode does not support simulator tests for ios_simulator_arm64. Check that requested SDK
+  is installed." Local `simctl create` also fails (device stuck in creation state). The Darwin
+  classification tests therefore execute on the GitHub-hosted CI simulator, not locally. No local
+  Native execution is claimed.
 
 ## CI verification
 
@@ -154,36 +216,45 @@ the historical baseline remains 86 shared and 540 app tests.
   - all three Apple framework links passed;
   - Xcode project regeneration, property-list validation and unsigned iOS Simulator app build passed;
   - 86 Kotlin/Native tests executed and passed on the GitHub-hosted temporary Simulator.
-- This status-only update requires its CI rerun before merge.
+- Issue #5 (this branch) is not yet pushed; its Android/iOS/commitlint CI runs and the Kotlin/Native
+  simulator execution will be recorded here when the PR opens. Both boundary guards and the shared
+  contract tests are wired into `android.yml` and `ios.yml`, so CI executes them.
 
 ## Unverified runtime and device behavior
 
 - OpenCode local runtime: compiled and JVM tests passed; live chat, permission, question and persistence lifecycle behavior is unverified.
 - Claude Code local runtime: compiled and JVM tests passed; live runtime behavior is unverified.
 - Antigravity local runtime: compiled and JVM tests passed; live runtime behavior is unverified.
+- Live OpenCode server over Ktor (real network, real SSE keepalive/reconnect) is unverified; the
+  transport is covered by MockEngine/MockWebServer contract tests only.
 - Android physical-device behavior: not tested.
 - Android local PRoot install/start/update/rollback/recovery and foreground-service smoke behavior: not physically tested; the Issue #4 facade is function-injected and delegates to existing owners.
 - Android UI behavior: not physically tested.
 - iOS app UI launch and interaction: not tested.
-- iOS physical-device behavior: not tested.
+- iOS physical-device behavior: not tested. iOS cleartext-LAN HTTP is blocked by ATS (documented);
+  iOS pinning is not implemented in this slice (documented).
 - No claim is made here about live runtime or UI behavior on OpenCode, Claude Code, Antigravity, Android or iOS.
 
 ## Verification still required
 
-- Confirm the status-only PR #11 CI rerun remains green and merge PR #11.
+- Open the Issue #5 PR and record Android/iOS/commitlint CI run IDs and the CI Kotlin/Native
+  simulator execution here.
 - Android physical smoke and regression testing.
 - iOS app launch and interaction on a usable Simulator.
 - iOS physical-device build, signing and launch.
 - iOS Remote contract and end-to-end tests.
+- Live OpenCode server validation of SSE keepalive/reconnect and REST behavior.
+- Android foreground/background lifecycle owner integration test (fake callbacks around a TestScope).
 - VM Phase 0 measurements on physical iPhone/iPad.
 - Authoritative legal review for bundled runtimes and VM components.
 - Play signing/update-path verification.
 - Apple Team, Bundle ID and provisioning verification.
-- Issue #5 full transport/app gates, lifecycle tests, parity matrix, and CI run IDs.
 
 ## Next exact task
 
-Confirm the status-only PR #11 CI rerun, merge PR #11, update `origin/main`, then create fresh `feat/smacode-ktor-client` for Issue #5.
+Issue #6: `feat: add SQLDelight with non-destructive Room migration`, on a fresh branch
+`feat/smacode-sqldelight`. It owns the data and secret stores (Keystore/Keychain) and must not be
+mixed into this transport branch.
 
 ## VM PoC verification
 
