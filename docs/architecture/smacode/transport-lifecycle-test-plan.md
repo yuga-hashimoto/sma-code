@@ -28,3 +28,38 @@ per-profile SHA-256 pin. HTTP is accepted only for the existing trusted-LAN host
 Credentials are request-only material and are not included in diagnostics, event fixtures, or
 exceptions. Secret persistence remains in the existing app profile store for this issue; the next
 `feat/smacode-sqldelight` branch owns Keystore/Keychain retrieval.
+
+## Platform security behavior (Android vs iOS)
+
+- **Android (OkHttp engine):** connect/read/write timeouts follow the legacy 15s/120s/30s policy
+  for REST; the SSE request disables its own request and socket timeouts, matching legacy
+  `readTimeout(0)`. An optional per-profile SHA-256 pin is installed with OkHttp's
+  `CertificatePinner` for HTTPS endpoints only (`shared/src/androidMain/.../PlatformHttpClient.android.kt`,
+  construction covered by `AndroidCertificatePinTest`). Cleartext HTTP is accepted only for the
+  normalized trusted-LAN host classes (localhost, `.local`, loopback, RFC1918, link-local,
+  Tailscale CGNAT, IPv6 loopback/ULA), mirroring legacy `OpenCodeUrl` exactly.
+- **iOS (Darwin engine):** `iosApp/SmaCode/Info.plist` declares no `NSAppTransportSecurity`
+  exceptions, so App Transport Security blocks cleartext HTTP. Even though the shared normalizer
+  accepts the trusted-LAN HTTP classes for parity, an iOS build is effectively HTTPS-only until a
+  documented, narrow per-domain ATS exception is added; HTTP LAN endpoints fail with a transport
+  error rather than connecting. This is intentional: no ATS exception is granted in Issue #5.
+- **iOS pinning limitation:** the Darwin engine performs Apple's normal certificate and hostname
+  evaluation only. This implementation does not install custom certificate pins on iOS (the
+  Ktor Darwin engine's challenge-handler pinning path is not wired), so the Android per-profile
+  `pinSha256` has no iOS equivalent in this slice; a profile's pin is silently ignored on iOS and
+  HTTPS trust relies on the system root store.
+- **Timeouts on iOS:** REST uses the same client-level timeout policy; the SSE request overrides
+  its request/socket timeouts to infinite, which Darwin maps to an unbounded
+  `timeoutInterval`. Suspended apps still lose sockets per iOS rules; the lifecycle owner
+  reconnects on foreground exactly once (see iOS section above).
+
+## Verification status of this plan
+
+- Android foreground/background behavior is covered at the transport level by cancellation,
+  reconnect-bound, duplicate-prevention and diagnostics tests in `shared/src/commonTest` and by
+  real-socket timeout behavior tests in `shared/src/androidUnitTest`; a fake lifecycle owner
+  driving `TestScope` remains classified as device/integration follow-up.
+- iOS scene-adapter behavior is classified as unverified locally (no usable Simulator in this
+  environment); the Darwin error-classification contract is covered by `shared/src/iosTest`, which
+  executes on the CI Simulator.
+

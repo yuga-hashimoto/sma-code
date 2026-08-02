@@ -17,12 +17,22 @@ actual fun platformHttpClient(config: TransportConfig): HttpClient =
             socketTimeoutMillis = config.timeouts.readMillis
         }
         engine {
-            config.pinSha256?.takeIf { config.baseUrl.startsWith("https://", true) }?.let { pin ->
-                val host = pinHost(config) ?: return@let
-                config { certificatePinner(CertificatePinner.Builder().add(host, "sha256/$pin").build()) }
+            certificatePinFor(config)?.let { (host, pattern) ->
+                config { certificatePinner(CertificatePinner.Builder().add(host, pattern).build()) }
             }
         }
     }
+
+/**
+ * The optional SHA-256 pin, matching legacy: HTTPS only, host taken from the normalized
+ * endpoint. Null when pinning must not be installed (cleartext, missing/blank pin, no host).
+ */
+internal fun certificatePinFor(config: TransportConfig): Pair<String, String>? {
+    val pin = config.pinSha256?.takeIf { it.isNotBlank() } ?: return null
+    if (!config.baseUrl.startsWith("https://", ignoreCase = true)) return null
+    val host = pinHost(config) ?: return null
+    return host to "sha256/$pin"
+}
 
 private fun pinHost(config: TransportConfig): String? {
     val endpoint = config.normalizedEndpoint.getOrNull() ?: return null
