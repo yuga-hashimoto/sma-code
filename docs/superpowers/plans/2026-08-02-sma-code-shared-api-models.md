@@ -248,7 +248,7 @@ Run:
 ./gradlew :shared:testDebugUnitTest --stacktrace
 ```
 
-Expected: GREEN — `OpenCodeApiModelsTest` 12 tests pass plus existing 2 `KmpFoundationTest` tests, 14 total.
+Expected: GREEN — `OpenCodeApiModelsTest` 11 tests pass plus existing 2 `KmpFoundationTest` tests, 13 total.
 
 - [ ] **Step 4: Verify Android still compiles and tests pass**
 
@@ -564,7 +564,7 @@ Run:
 ./gradlew :shared:testDebugUnitTest --stacktrace
 ```
 
-Expected: GREEN — `OpenCodeEventParserTest` 22 tests pass, plus `OpenCodeApiModelsTest` 12 and `KmpFoundationTest` 2, 36 total in `:shared`.
+Expected: GREEN — `OpenCodeEventParserTest` 22 tests pass, plus `OpenCodeApiModelsTest` 11 and `KmpFoundationTest` 2, 35 total in `:shared`.
 
 - [ ] **Step 5: Verify Android compiles and remaining tests pass**
 
@@ -719,7 +719,7 @@ Run:
 ./gradlew :shared:testDebugUnitTest --stacktrace
 ```
 
-Expected: GREEN — `ClockAndIdGeneratorTest` 3 tests pass; 39 total in `:shared`.
+Expected: GREEN — `ClockAndIdGeneratorTest` 3 tests pass; 38 total in `:shared`.
 
 - [ ] **Step 6: Verify iOS Native links**
 
@@ -1024,7 +1024,7 @@ Run:
 ./gradlew :shared:testDebugUnitTest --stacktrace
 ```
 
-Expected: GREEN — `ClaudeStreamJsonParserTest` 17 tests pass; running total in `:shared` 56.
+Expected: GREEN — `ClaudeStreamJsonParserTest` 17 tests pass; running total in `:shared` 55.
 
 - [ ] **Step 6: Verify Android compiles and tests pass**
 
@@ -1377,7 +1377,7 @@ Run:
 ./gradlew :shared:testDebugUnitTest --stacktrace
 ```
 
-Expected: GREEN — `AntigravityStreamJsonParserTest` 15 tests pass; running total in `:shared` 71.
+Expected: GREEN — `AntigravityStreamJsonParserTest` 15 tests pass; running total in `:shared` 70.
 
 - [ ] **Step 6: Verify Android compiles and tests pass**
 
@@ -1699,7 +1699,7 @@ Run:
 ./gradlew :shared:testDebugUnitTest --stacktrace
 ```
 
-Expected: GREEN — `SessionAggregationTest` 4 tests and `WorkspaceDiscoveryTest` 4 tests pass; running total in `:shared` 79.
+Expected: GREEN — `SessionAggregationTest` 4 tests and `WorkspaceDiscoveryTest` 4 tests pass; running total in `:shared` 78.
 
 - [ ] **Step 7: Verify Android compiles and remaining tests pass**
 
@@ -1981,7 +1981,7 @@ Moves pure OpenCode API/domain models, events, runtime capabilities, error types
 
 ## Testing
 
-- 79 common contract tests in \`shared/commonTest\` covering valid, malformed, partial, and unknown payloads.
+- 78 common contract tests in \`shared/commonTest\` covering valid, malformed, partial, and unknown payloads.
 - Android tests targeting moved code replaced by common equivalents.
 - \`scripts/check_shared_common_bounds.py\` guards against \`android.*\`, \`androidx.*\`, \`java.io.File\`, \`java.nio.file\`, \`java.util.UUID\`, \`System.currentTimeMillis\` in \`commonMain\`.
 - Android debug build, lint, remaining unit tests pass.
