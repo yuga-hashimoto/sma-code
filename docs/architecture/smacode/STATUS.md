@@ -14,7 +14,7 @@
 
 ## Latest commit
 
-The branch is based on merged bootstrap commit `75f6886efed978971342a573360d3a8590904255`. The KMP foundation changes are locally verified and not yet committed at this snapshot.
+Latest local commit: `29fc0d2` (`docs: record SmaCode KMP foundation verification`). The latest implementation commit is `bda1391` and the branch base is merged bootstrap commit `75f6886efed978971342a573360d3a8590904255`.
 
 ## Pull requests
 
