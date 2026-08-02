@@ -4,6 +4,10 @@ import com.yugahashimoto.andcode.core.api.OpenCodeAgent
 import com.yugahashimoto.andcode.core.api.OpenCodeHealth
 import com.yugahashimoto.andcode.core.api.OpenCodeSession
 import com.yugahashimoto.andcode.core.api.ProviderCatalog
+import com.yugahashimoto.andcode.agent.AgentBackend
+import com.yugahashimoto.andcode.agent.AgentHealth
+import com.yugahashimoto.andcode.agent.AgentSession
+import com.yugahashimoto.andcode.agent.WorkspaceRef as AgentWorkspaceRef
 import com.yugahashimoto.andcode.runtime.LocalAgent
 import com.yugahashimoto.andcode.runtime.RuntimeRegistry
 import com.yugahashimoto.andcode.runtime.RuntimeTarget
@@ -30,6 +34,10 @@ data class RuntimeSessionRef(
 
 data class RuntimeCatalogState(
     val runtime: RuntimeTarget? = null,
+    val agentBackend: AgentBackend? = null,
+    val agentHealth: AgentHealth? = null,
+    val agentSessions: List<AgentSession> = emptyList(),
+    val agentWorkspaces: List<AgentWorkspaceRef> = emptyList(),
     val health: OpenCodeHealth? = null,
     val sessions: List<OpenCodeSession> = emptyList(),
     val providers: ProviderCatalog = ProviderCatalog(),
@@ -44,7 +52,7 @@ class RuntimeCatalogRepository(
     private val scope: CoroutineScope,
     private val providerCache: ProviderCatalogCache? = null,
 ) {
-    private val mutableState = MutableStateFlow(RuntimeCatalogState(runtime = registry.selected.value))
+    private val mutableState = MutableStateFlow(RuntimeCatalogState(runtime = registry.selected.value, agentBackend = registry.selectedBackend.value))
 
     /**
      * Last catalogue stored for [runtimeId], whatever wrote it.
@@ -72,7 +80,7 @@ class RuntimeCatalogRepository(
     init {
         scope.launch {
             registry.selected.collectLatest { target ->
-                mutableState.value = RuntimeCatalogState(runtime = target)
+                mutableState.value = RuntimeCatalogState(runtime = target, agentBackend = registry.selectedBackend.value)
                 if (target != null) load(target)
             }
         }
@@ -146,15 +154,16 @@ class RuntimeCatalogRepository(
     private suspend fun load(target: RuntimeTarget) {
         refreshMutex.withLock {
             if (registry.selected.value?.id != target.id) return
+            val agentBackend = registry.backends.value.firstOrNull { it.descriptor.id == target.id }
             mutableState.update { current ->
                 // Switching runtimes discards the old catalogue outright. Keeping it meant the
                 // picker showed the new agent's name over the previous agent's models for as long
                 // as the fetch took — seconds, while a stopped runtime is retried — and OpenCode
                 // models appeared under Claude Code.
                 if (current.runtime?.id != target.id) {
-                    RuntimeCatalogState(runtime = target, isRefreshing = true)
-                } else {
-                    current.copy(runtime = target, isRefreshing = true, error = null)
+                        RuntimeCatalogState(runtime = target, agentBackend = agentBackend, isRefreshing = true)
+                    } else {
+                    current.copy(runtime = target, agentBackend = agentBackend, isRefreshing = true, error = null)
                 }
             }
 
@@ -197,6 +206,10 @@ class RuntimeCatalogRepository(
                     )
                 }
 
+            val agentHealth = agentBackend?.let { runCatching { it.health().getOrThrow().health } }
+            val agentSessions = agentBackend?.let { runCatching { it.listSessions() } }
+            val agentWorkspaces = agentBackend?.let { runCatching { it.listWorkspaces() } }
+
             if (registry.selected.value?.id != target.id) return
             connection.getOrNull()?.version?.let { version ->
                 catalog.providers.getOrNull()?.let { providers ->
@@ -209,6 +222,10 @@ class RuntimeCatalogRepository(
             mutableState.value =
                 RuntimeCatalogState(
                     runtime = target,
+                    agentBackend = agentBackend,
+                    agentHealth = agentHealth?.getOrNull(),
+                    agentSessions = agentSessions?.getOrDefault(emptyList()).orEmpty(),
+                    agentWorkspaces = agentWorkspaces?.getOrDefault(emptyList()).orEmpty(),
                     health = connection.getOrNull(),
                     sessions = catalog.sessions.getOrDefault(emptyList()),
                     // Only this runtime's own providers: the fallback exists so a failed refresh
