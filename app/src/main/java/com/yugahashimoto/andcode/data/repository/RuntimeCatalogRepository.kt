@@ -1,13 +1,12 @@
 package com.yugahashimoto.andcode.data.repository
 
+import com.yugahashimoto.andcode.agent.AgentBackend
+import com.yugahashimoto.andcode.agent.AgentHealth
+import com.yugahashimoto.andcode.agent.AgentSession
 import com.yugahashimoto.andcode.core.api.OpenCodeAgent
 import com.yugahashimoto.andcode.core.api.OpenCodeHealth
 import com.yugahashimoto.andcode.core.api.OpenCodeSession
 import com.yugahashimoto.andcode.core.api.ProviderCatalog
-import com.yugahashimoto.andcode.agent.AgentBackend
-import com.yugahashimoto.andcode.agent.AgentHealth
-import com.yugahashimoto.andcode.agent.AgentSession
-import com.yugahashimoto.andcode.agent.WorkspaceRef as AgentWorkspaceRef
 import com.yugahashimoto.andcode.runtime.LocalAgent
 import com.yugahashimoto.andcode.runtime.RuntimeRegistry
 import com.yugahashimoto.andcode.runtime.RuntimeTarget
@@ -24,6 +23,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import com.yugahashimoto.andcode.agent.WorkspaceRef as AgentWorkspaceRef
 
 /** A chat together with the runtime that owns it; see [RuntimeCatalogRepository.allSessions]. */
 data class RuntimeSessionRef(
@@ -52,7 +52,8 @@ class RuntimeCatalogRepository(
     private val scope: CoroutineScope,
     private val providerCache: ProviderCatalogCache? = null,
 ) {
-    private val mutableState = MutableStateFlow(RuntimeCatalogState(runtime = registry.selected.value, agentBackend = registry.selectedBackend.value))
+    private val mutableState =
+        MutableStateFlow(RuntimeCatalogState(runtime = registry.selected.value, agentBackend = registry.selectedBackend.value))
 
     /**
      * Last catalogue stored for [runtimeId], whatever wrote it.
@@ -161,8 +162,8 @@ class RuntimeCatalogRepository(
                 // as the fetch took — seconds, while a stopped runtime is retried — and OpenCode
                 // models appeared under Claude Code.
                 if (current.runtime?.id != target.id) {
-                        RuntimeCatalogState(runtime = target, agentBackend = agentBackend, isRefreshing = true)
-                    } else {
+                    RuntimeCatalogState(runtime = target, agentBackend = agentBackend, isRefreshing = true)
+                } else {
                     current.copy(runtime = target, agentBackend = agentBackend, isRefreshing = true, error = null)
                 }
             }

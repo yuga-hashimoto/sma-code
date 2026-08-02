@@ -1,23 +1,23 @@
 package com.yugahashimoto.andcode.runtime.agent
 
+import com.yugahashimoto.andcode.agent.AgentCapabilities
 import com.yugahashimoto.andcode.agent.AgentDescriptor
 import com.yugahashimoto.andcode.agent.AgentHealth
-import com.yugahashimoto.andcode.agent.AgentCapabilities
 import com.yugahashimoto.andcode.agent.BackendKind
 import com.yugahashimoto.andcode.agent.HostState
 import com.yugahashimoto.andcode.agent.RuntimeDiagnostics
 import com.yugahashimoto.andcode.agent.RuntimeHealth
 import com.yugahashimoto.andcode.agent.RuntimeHost
 import com.yugahashimoto.andcode.agent.toAgentCapabilities
-import com.yugahashimoto.andcode.runtime.BackendKind as LegacyBackendKind
 import com.yugahashimoto.andcode.runtime.RuntimeState
 import com.yugahashimoto.andcode.runtime.RuntimeTarget
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import com.yugahashimoto.andcode.runtime.BackendKind as LegacyBackendKind
 
 class LegacyRuntimeTargetHostAdapter(
     private val legacy: RuntimeTarget,
@@ -28,9 +28,17 @@ class LegacyRuntimeTargetHostAdapter(
 ) : RuntimeHost {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     override val descriptor =
-        AgentDescriptor(legacy.id, legacy.displayName, if (legacy.kind == LegacyBackendKind.LOCAL) BackendKind.LOCAL else BackendKind.REMOTE, legacy.agent?.name)
+        AgentDescriptor(
+            legacy.id,
+            legacy.displayName,
+            if (legacy.kind == LegacyBackendKind.LOCAL) BackendKind.LOCAL else BackendKind.REMOTE,
+            legacy.agent?.name,
+        )
     override val capabilities: AgentCapabilities = legacy.capabilities.toAgentCapabilities()
-    override val state: StateFlow<HostState> = legacy.state.map(::mapState).stateIn(scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, mapState(legacy.state.value))
+    override val state: StateFlow<HostState> =
+        legacy.state.map(
+            ::mapState,
+        ).stateIn(scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, mapState(legacy.state.value))
 
     override suspend fun health(): Result<RuntimeHealth> =
         legacy.connect().map { health ->
@@ -50,14 +58,19 @@ class LegacyRuntimeTargetHostAdapter(
             if (restartAction == null) {
                 legacy.disconnect()
                 legacy.connect().getOrThrow()
-            } else Unit
+            } else {
+                Unit
+            }
         }
 
     override suspend fun diagnostics(): Result<RuntimeDiagnostics> =
         diagnosticsProvider?.let { runCatching { it() } }
             ?: Result.failure(UnsupportedOperationException("Runtime diagnostics are unavailable"))
 
-    private suspend fun command(action: (suspend () -> Unit)?, fallback: suspend () -> Unit): Result<HostState> =
+    private suspend fun command(
+        action: (suspend () -> Unit)?,
+        fallback: suspend () -> Unit,
+    ): Result<HostState> =
         runCatching {
             if (action != null) action() else fallback()
             mapState(legacy.state.value)

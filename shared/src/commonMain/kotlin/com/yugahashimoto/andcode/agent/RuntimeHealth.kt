@@ -8,9 +8,13 @@ data class AgentHealth(
 
 sealed interface HostState {
     data object Disconnected : HostState
+
     data object Connecting : HostState
+
     data class Connected(val version: String) : HostState
+
     data class Unavailable(val reason: String) : HostState
+
     data class Failed(val message: String) : HostState
 }
 

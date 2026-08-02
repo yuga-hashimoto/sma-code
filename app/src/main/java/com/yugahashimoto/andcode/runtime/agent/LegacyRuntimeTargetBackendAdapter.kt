@@ -14,11 +14,18 @@ class LegacyRuntimeTargetBackendAdapter(
     override val driver: AgentDriver = OpenCodeAgentDriver(target)
     override val descriptor = driver.descriptor
     override val capabilities = host.capabilities
+
     override suspend fun health() = host.health()
+
     override suspend fun listSessions(workspaceId: String?) = driver.listSessions(workspaceId)
+
     override suspend fun getSession(sessionId: String) = driver.getSession(sessionId)
+
     override suspend fun createSession(request: com.yugahashimoto.andcode.agent.CreateSessionRequest) = driver.createSession(request)
+
     override fun events() = driver.events()
+
     override suspend fun listWorkspaces() = workspaceAccess.listWorkspaces(target.id)
+
     override suspend fun diagnostics() = host.diagnostics()
 }

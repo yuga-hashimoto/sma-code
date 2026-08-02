@@ -17,7 +17,11 @@ class OpenCodeAgentDriver(
     private val legacy: OpenCodeBackend,
 ) : AgentDriver {
     override val descriptor =
-        AgentDescriptor(legacy.id, legacy.displayName, if (legacy.kind == com.yugahashimoto.andcode.runtime.BackendKind.LOCAL) BackendKind.LOCAL else BackendKind.REMOTE)
+        AgentDescriptor(
+            legacy.id,
+            legacy.displayName,
+            if (legacy.kind == com.yugahashimoto.andcode.runtime.BackendKind.LOCAL) BackendKind.LOCAL else BackendKind.REMOTE,
+        )
     override val capabilities = com.yugahashimoto.andcode.agent.AgentCapabilities()
 
     override suspend fun health(): AgentHealth = legacy.health().toAgentHealth()

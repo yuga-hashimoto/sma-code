@@ -8,8 +8,8 @@ import com.yugahashimoto.andcode.agent.RuntimeHost
 import com.yugahashimoto.andcode.agent.ToolDiagnostic
 import com.yugahashimoto.andcode.runtime.LocalRuntimeStatus
 import com.yugahashimoto.andcode.runtime.RuntimeTarget
-import kotlinx.coroutines.flow.StateFlow
 import com.yugahashimoto.andcode.runtime.agent.LegacyRuntimeTargetHostAdapter
+import kotlinx.coroutines.flow.StateFlow
 
 /** Narrow adapter around the existing local manager/service/diagnostics owners. */
 class AndroidProotRuntimeHost(
@@ -31,10 +31,15 @@ class AndroidProotRuntimeHost(
     override val descriptor = delegate.descriptor
     override val capabilities = delegate.capabilities.copy(diagnostics = collector != null)
     override val state: StateFlow<HostState> = delegate.state
+
     override suspend fun health(): Result<RuntimeHealth> = delegate.health()
+
     override suspend fun start() = delegate.start()
+
     override suspend fun stop() = delegate.stop()
+
     override suspend fun restart() = delegate.restart()
+
     override suspend fun diagnostics(): Result<RuntimeDiagnostics> = delegate.diagnostics()
 }
 
@@ -46,9 +51,10 @@ fun LocalRuntimeDiagnostics.toAgentDiagnostics(): RuntimeDiagnostics =
         port = port,
         runtimeBytes = runtimeBytes,
         freeBytes = freeBytes,
-        process = process?.let {
-            ProcessDiagnostics(it.pid, it.rssBytes, it.uptimeMillis, it.restartCount, it.lastExitCode, it.lastExitAtMillis)
-        },
+        process =
+            process?.let {
+                ProcessDiagnostics(it.pid, it.rssBytes, it.uptimeMillis, it.restartCount, it.lastExitCode, it.lastExitAtMillis)
+            },
         tools = tools.map { ToolDiagnostic(it.id, it.label, it.available, it.detail) },
         logTail = logTail,
         collectedAtMillis = collectedAtMillis,

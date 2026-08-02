@@ -22,11 +22,18 @@ class LegacyOpenCodeBackendAdapter(
 ) : AgentBackend {
     override val descriptor: AgentDescriptor = driver.descriptor
     override val capabilities = driver.capabilities
+
     override suspend fun health(): Result<RuntimeHealth> = host.health()
+
     override suspend fun listSessions(workspaceId: String?): List<AgentSession> = driver.listSessions(workspaceId)
+
     override suspend fun getSession(sessionId: String): AgentSession = driver.getSession(sessionId)
+
     override suspend fun createSession(request: CreateSessionRequest): AgentSession = driver.createSession(request)
+
     override fun events(): Flow<AgentEvent> = driver.events()
+
     override suspend fun listWorkspaces(): List<WorkspaceRef> = workspaceAccess.listWorkspaces(descriptor.id)
+
     override suspend fun diagnostics(): Result<RuntimeDiagnostics> = host.diagnostics()
 }

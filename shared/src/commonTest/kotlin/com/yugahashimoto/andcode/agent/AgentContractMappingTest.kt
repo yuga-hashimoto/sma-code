@@ -69,6 +69,9 @@ class AgentContractMappingTest {
                 WorkspaceLocation.VmGuest("vm", "/guest"),
             )
         assertEquals(7, locations.size)
-        assertEquals(WorkspaceRef("w", "r1", "Workspace", WorkspaceLocation.Remote("r")), WorkspaceRef("w", "r1", "Workspace", locations[0]))
+        assertEquals(
+            WorkspaceRef("w", "r1", "Workspace", WorkspaceLocation.Remote("r")),
+            WorkspaceRef("w", "r1", "Workspace", locations[0]),
+        )
     }
 }
