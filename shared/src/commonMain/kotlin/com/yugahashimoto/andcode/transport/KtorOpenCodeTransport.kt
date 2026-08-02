@@ -162,10 +162,11 @@ class KtorOpenCodeTransport(
         }
     }
 
+    @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
     private fun encodeBasic(
         username: String,
         password: String,
-    ): String = base64Encode("$username:$password")
+    ): String = kotlin.io.encoding.Base64.encode("$username:$password".encodeToByteArray())
 
     private fun mapStatus(
         status: Int,
@@ -245,21 +246,4 @@ class KtorOpenCodeTransport(
         lastErrorStatus = status,
         reconnectCount = reconnects,
     )
-}
-
-private fun base64Encode(value: String): String {
-    val table = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-    val bytes = value.encodeToByteArray()
-    val out = StringBuilder((bytes.size + 2) / 3 * 4)
-    var index = 0
-    while (index < bytes.size) {
-        val first = bytes[index++].toInt() and 255
-        val second = if (index < bytes.size) bytes[index++].toInt() and 255 else 0
-        val third = if (index < bytes.size) bytes[index++].toInt() and 255 else 0
-        out.append(table[first shr 2])
-        out.append(table[((first and 3) shl 4) or (second shr 4)])
-        out.append(if (index - 1 < bytes.size) table[((second and 15) shl 2) or (third shr 6)] else '=')
-        out.append(if (index <= bytes.size) table[third and 63] else '=')
-    }
-    return out.toString()
 }
