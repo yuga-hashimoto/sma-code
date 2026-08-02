@@ -17,7 +17,7 @@
 - Issue #2, the KMP foundation, is complete.
 - PR #9 (`feat: establish SmaCode KMP foundation`) is merged.
 - Issue #3 is complete; PR #10 is merged.
-- Issue #4 implementation and independent-review hardening are complete on this branch; no PR has been created yet, per the execution request.
+- Issue #4 implementation, independent-review hardening, PR #11, and initial CI are complete; merge is pending the docs-only CI rerun.
 - Issue #4 title: `SmaCode Issue #4: Agent Backend and Runtime Host Adapters`.
 - Issue #4 merge state: not merged; implementation and hardening commits are `106840e`, `2537fd6`, `ca7efc3`, `29fb7da`, `e9e8fd9`, `4de7317`, and `9f57a77`.
 - Latest implementation commit: `9f57a77` (`test: cover all legacy workspace locations`).
@@ -38,7 +38,11 @@
   - issue: closes #3
   - state: open, mergeable and clean before this status-only update
   - independent final review: Critical 0, Important 0
-- Issue #4 PR: not created yet; title and merge state are recorded above.
+- PR #11: `https://github.com/yuga-hashimoto/sma-code/pull/11`
+ - title: `refactor: introduce AgentBackend and runtime host adapters`
+ - issue: closes #4
+ - state: open, mergeable and clean before this status-only update
+ - independent final review after hardening: Critical 0, Important 0, Minor 0
 
 ## Repository and KMP foundation
 
@@ -133,7 +137,14 @@ The 79-test shared baseline remains green; Issue #4 now has 7 contract tests for
   - Xcode project regeneration and property-list validation passed;
   - unsigned iOS Simulator app build passed;
   - Kotlin/Native Simulator tests executed and passed on the GitHub-hosted temporary Simulator.
-- The docs-only status update still requires its CI rerun before merge.
+- PR #11 Android CI run `30753843352` passed static analysis, lint, shared tests, Android tests and debug APK build.
+- PR #11 commitlint run `30753843361` passed.
+- PR #11 iOS and KMP CI run `30753843365` passed in 11m35s:
+ - 86 shared tests passed on the JVM;
+ - all three Apple framework links passed;
+ - Xcode project regeneration, property-list validation and unsigned iOS Simulator app build passed;
+ - 86 Kotlin/Native tests executed and passed on the GitHub-hosted temporary Simulator.
+- This status-only update requires its CI rerun before merge.
 
 ## Unverified runtime and device behavior
 
@@ -149,8 +160,7 @@ The 79-test shared baseline remains green; Issue #4 now has 7 contract tests for
 
 ## Verification still required
 
-- Confirm the docs-only PR #10 CI rerun remains green and merge PR #10.
-- Create and review the Issue #4 PR from `refactor/smacode-agent-backend`; do not merge it without CI evidence.
+- Confirm the status-only PR #11 CI rerun remains green and merge PR #11.
 - Android physical smoke and regression testing.
 - iOS app launch and interaction on a usable Simulator.
 - iOS physical-device build, signing and launch.
@@ -162,7 +172,7 @@ The 79-test shared baseline remains green; Issue #4 now has 7 contract tests for
 
 ## Next exact task
 
-Confirm the docs-only PR #10 CI rerun and merge PR #10, then open the Issue #4 PR from `refactor/smacode-agent-backend` with the recorded verification evidence.
+Confirm the status-only PR #11 CI rerun, merge PR #11, update `origin/main`, then create fresh `feat/smacode-ktor-client` for Issue #5.
 
 ## VM PoC verification
 
