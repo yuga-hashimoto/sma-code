@@ -36,14 +36,14 @@
 - PR #10: `https://github.com/yuga-hashimoto/sma-code/pull/10`
   - title: `refactor: move shared API models, events and stream parsers to commonMain`
   - issue: closes #3
- - state: merged
- - merge commit: `7bd2a3b`
+  - state: merged
+  - merge commit: `7bd2a3b`
   - independent final review: Critical 0, Important 0
 - PR #11: `https://github.com/yuga-hashimoto/sma-code/pull/11`
- - title: `refactor: introduce AgentBackend and runtime host adapters`
- - issue: closes #4
- - state: open, mergeable and clean before this status-only update
- - independent final review after hardening: Critical 0, Important 0, Minor 0
+  - title: `refactor: introduce AgentBackend and runtime host adapters`
+  - issue: closes #4
+  - state: open, mergeable and clean before this status-only update
+  - independent final review after hardening: Critical 0, Important 0, Minor 0
 
 ## Repository and KMP foundation
 
@@ -141,10 +141,10 @@ The 79-test shared baseline remains green; Issue #4 now has 7 contract tests for
 - PR #11 Android CI run `30753843352` passed static analysis, lint, shared tests, Android tests and debug APK build.
 - PR #11 commitlint run `30753843361` passed.
 - PR #11 iOS and KMP CI run `30753843365` passed in 11m35s:
- - 86 shared tests passed on the JVM;
- - all three Apple framework links passed;
- - Xcode project regeneration, property-list validation and unsigned iOS Simulator app build passed;
- - 86 Kotlin/Native tests executed and passed on the GitHub-hosted temporary Simulator.
+  - 86 shared tests passed on the JVM;
+  - all three Apple framework links passed;
+  - Xcode project regeneration, property-list validation and unsigned iOS Simulator app build passed;
+  - 86 Kotlin/Native tests executed and passed on the GitHub-hosted temporary Simulator.
 - This status-only update requires its CI rerun before merge.
 
 ## Unverified runtime and device behavior
