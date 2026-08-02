@@ -7,6 +7,8 @@ import com.yugahashimoto.andcode.core.api.OpenCodePart
 import com.yugahashimoto.andcode.core.api.OpenCodeTime
 import com.yugahashimoto.andcode.core.api.OpenCodeTodo
 import com.yugahashimoto.andcode.core.api.PromptAttachment
+import com.yugahashimoto.andcode.core.api.SystemEpochClock
+import com.yugahashimoto.andcode.core.api.UuidIdGenerator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -281,7 +283,7 @@ class ClaudeCodeRuntime(
                 }
                 .start()
 
-        val parser = ClaudeStreamJsonParser(sessionId, json)
+        val parser = ClaudeStreamJsonParser(sessionId, json, SystemEpochClock, UuidIdGenerator)
         val requestedModel = model
         val readerJob =
             scope.launch {
