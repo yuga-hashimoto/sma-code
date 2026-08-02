@@ -88,6 +88,11 @@ jobs:
       - name: Validate KMP foundation
         run: python scripts/check_kmp_foundation.py
 
+      - name: Validate transport boundaries
+        run: |
+          python scripts/check_shared_common_bounds.py
+          python scripts/check_agent_backend_boundaries.py
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 

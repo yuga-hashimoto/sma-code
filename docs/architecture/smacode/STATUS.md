@@ -10,7 +10,7 @@
 
 ## Current branch
 
-`refactor/smacode-agent-backend`
+`feat/smacode-ktor-client`
 
 ## Current scope
 
@@ -20,6 +20,11 @@
 - Issue #4 implementation, independent-review hardening, PR #11, and initial CI are complete; merge is pending the docs-only CI rerun.
 - Issue #4 title: `SmaCode Issue #4: Agent Backend and Runtime Host Adapters`.
 - Issue #4 merge state: not merged; implementation and hardening commits are `106840e`, `2537fd6`, `ca7efc3`, `29fb7da`, `e9e8fd9`, `4de7317`, and `9f57a77`.
+- Issue #5 transport implementation is in progress on this branch. Ktor 3.0.3 shared transport
+  defaults to legacy OkHttp through `OpenCodeTransportFeature`; only health, sessions, session
+  lookup/create, and events are routable through Ktor.
+- Ktor 3.0.3 does not publish `io.ktor:ktor-client-sse`; the published `io.ktor:ktor-sse:3.0.3`
+  framing artifact is used with common response-channel decoding.
 - Latest implementation commit: `9f57a77` (`test: cover all legacy workspace locations`).
 - Branch base: merged PR #10 commit `7bd2a3b`.
 
@@ -111,6 +116,10 @@ Platform implementations are present in both platform source sets:
 
 The 79-test shared baseline remains green; Issue #4 now has 7 contract tests for a total of 86 shared JVM tests. Android tests are 540 total, including review regression coverage.
 
+Issue #5 adds four transport contract tests for request/auth capture, HTTP status mapping, SSE
+framing, and global-event fallback. The expected local totals are 90 shared and 540 app tests;
+the historical baseline remains 86 shared and 540 app tests.
+
 ## Local verification
 
 - `scripts/check_shared_common_bounds.py` boundary guard exists and passes.
@@ -170,6 +179,7 @@ The 79-test shared baseline remains green; Issue #4 now has 7 contract tests for
 - Authoritative legal review for bundled runtimes and VM components.
 - Play signing/update-path verification.
 - Apple Team, Bundle ID and provisioning verification.
+- Issue #5 full transport/app gates, lifecycle tests, parity matrix, and CI run IDs.
 
 ## Next exact task
 
