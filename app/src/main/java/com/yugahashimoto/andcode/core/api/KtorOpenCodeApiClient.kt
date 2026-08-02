@@ -25,6 +25,7 @@ class KtorOpenCodeApiClient private constructor(private val api: SharedOpenCodeA
             val config =
                 TransportConfig(
                     baseUrl = profile.baseUrl.trimEnd('/') + "/",
+                    pinSha256 = profile.pinSha256?.takeIf { it.isNotBlank() },
                     auth =
                         profile.password?.takeIf {
                             it.isNotBlank()
