@@ -1,6 +1,7 @@
 package com.yugahashimoto.andcode.runtime.remote
 
 import com.yugahashimoto.andcode.core.api.ConfiguredProvider
+import com.yugahashimoto.andcode.core.api.KtorOpenCodeApiClient
 import com.yugahashimoto.andcode.core.api.McpAuthRemoval
 import com.yugahashimoto.andcode.core.api.McpAuthStart
 import com.yugahashimoto.andcode.core.api.McpAuthStatus
@@ -20,6 +21,7 @@ import com.yugahashimoto.andcode.core.api.OpenCodeSearchMatch
 import com.yugahashimoto.andcode.core.api.OpenCodeSession
 import com.yugahashimoto.andcode.core.api.OpenCodeSkill
 import com.yugahashimoto.andcode.core.api.OpenCodeTodo
+import com.yugahashimoto.andcode.core.api.OpenCodeTransportFeature
 import com.yugahashimoto.andcode.core.api.OpenCodeVcsInfo
 import com.yugahashimoto.andcode.core.api.PromptRequest
 import com.yugahashimoto.andcode.core.api.ProviderAuthAuthorization
@@ -37,21 +39,30 @@ import kotlinx.serialization.json.JsonObject
 class RemoteOpenCodeBackend(
     private val profile: ConnectionProfile,
     private val client: OpenCodeApiClient = OpenCodeApiClient(profile),
+    private val ktorClient: KtorOpenCodeApiClient? = null,
 ) : OpenCodeBackend {
+    private val firstSliceClient: KtorOpenCodeApiClient? by lazy {
+        ktorClient ?: if (OpenCodeTransportFeature.mode == OpenCodeTransportFeature.Mode.KTOR) {
+            KtorOpenCodeApiClient.from(profile)
+        } else {
+            null
+        }
+    }
     override val id: String = profile.id
     override val displayName: String = profile.name
     override val kind: BackendKind = BackendKind.REMOTE
 
-    override suspend fun health(): OpenCodeHealth = client.health()
+    override suspend fun health(): OpenCodeHealth = firstSliceClient?.health() ?: client.health()
 
-    override suspend fun listSessions(directory: String?): List<OpenCodeSession> = client.sessions(directory)
+    override suspend fun listSessions(directory: String?): List<OpenCodeSession> =
+        firstSliceClient?.sessions(directory) ?: client.sessions(directory)
 
-    override suspend fun session(sessionId: String): OpenCodeSession = client.session(sessionId)
+    override suspend fun session(sessionId: String): OpenCodeSession = firstSliceClient?.session(sessionId) ?: client.session(sessionId)
 
     override suspend fun createSession(
         title: String?,
         directory: String?,
-    ): OpenCodeSession = client.createSession(title, directory)
+    ): OpenCodeSession = firstSliceClient?.createSession(title, directory) ?: client.createSession(title, directory)
 
     override suspend fun listMessages(sessionId: String): List<OpenCodeMessage> = client.messages(sessionId)
 
@@ -222,5 +233,5 @@ class RemoteOpenCodeBackend(
         )
     }
 
-    override fun events(): Flow<OpenCodeEvent> = client.events()
+    override fun events(): Flow<OpenCodeEvent> = firstSliceClient?.events() ?: client.events()
 }
