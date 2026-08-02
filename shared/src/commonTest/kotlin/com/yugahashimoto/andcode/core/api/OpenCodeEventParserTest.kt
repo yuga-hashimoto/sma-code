@@ -38,6 +38,8 @@ class OpenCodeEventParserTest {
         assertEquals("bash", event.part.tool)
         assertEquals("call-1", event.part.callID)
         assertEquals(JsonPrimitive("running"), event.part.state?.get("status"))
+ val input = event.part.state?.get("input")
+ assertEquals(JsonPrimitive("ls -la"), (input as? kotlinx.serialization.json.JsonObject)?.get("command"))
     }
 
     @Test
