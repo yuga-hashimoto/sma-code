@@ -10,89 +10,106 @@
 
 ## Current branch
 
-`chore/bootstrap-smacode-repository`
+`feat/smacode-kmp-foundation`
 
 ## Latest commit
 
-Latest implementation commit: `a37c8bd5988b2f7b41a1195a245b9c9bcd1b56c6` (`chore: introduce SmaCode repository branding`). Latest pushed status commit before this final metadata update: `1b3fee55a58119d4622d0301a3fe1018c77f3189`. The inherited base remains `b7d01045cf01dc9c4d1854eaaf48b4f049d97996`.
+The branch is based on merged bootstrap commit `75f6886efed978971342a573360d3a8590904255`. The KMP foundation changes are locally verified and not yet committed at this snapshot.
 
-## Open pull requests
+## Pull requests
 
 - PR #1: `https://github.com/yuga-hashimoto/sma-code/pull/1`
-- Title: `chore: bootstrap SmaCode repository and cross-platform migration baseline`
-- State at this snapshot: open, mergeable, all reported checks passing
-- Self-review: completed; no outstanding code or documentation blocker found
+- State: merged
+- Merge commit: `75f6886efed978971342a573360d3a8590904255`
+- Current KMP foundation PR: not yet created at this snapshot
 
 ## Completed
 
-- local host, toolchain, authentication, device and simulator inventory;
-- independent public `yuga-hashimoto/sma-code` repository creation;
-- inherited `main` history and all 49 tag names pushed to `origin`;
-- safe remote layout with `origin=SmaCode` and `upstream=AndCode`;
-- isolated worktree created with the repository-required helper script;
-- pre-change Android baseline;
-- current-state architecture and compatibility audit;
-- feasibility assessment using `GO`, `CONDITIONAL GO`, `NO-GO` and `UNVERIFIED`;
-- target architecture and phased migration plan;
-- license, security and App Store strategy documents;
-- 12 architecture decision records;
-- test-first canonical `SmaCode` product identity and SmaCode GitHub links;
-- localized app labels, diagnostics, support copy and build artifacts changed to `SmaCode`;
-- compatibility-sensitive Android package, application, storage, notification, signing and runtime identifiers retained;
-- reproducible branding/link/translation/compatibility checker added to Android CI;
-- post-change Android gate completed successfully;
-- 570 JVM unit tests across 88 suites passed with 0 failures, 0 errors and 0 skipped;
-- Android debug assemble, unsigned release assemble, lint, detekt and Spotless passed;
-- GitHub Actions YAML and updated Python scripts parsed/compiled successfully;
-- no secret pattern, forbidden SmaCode spelling, unresolved architecture placeholder or broken checked relative link found;
-- PR #1 created and reviewed;
-- GitHub-hosted checks passed: commitlint, translation check, static analysis, Android test/build and Android lint;
-- next-phase issues created: #2 KMP foundation, #3 shared models/parsers, #4 runtime API adapters, #5 Ktor transport, #6 SQLDelight migration, #7 iOS Remote MVP and #8 isolated iOS VM PoC.
+- independent public repository creation with history and tags preserved;
+- origin/upstream safety and isolated worktree workflow;
+- bootstrap architecture, feasibility, licensing, security and App Store documents;
+- compatibility-safe SmaCode branding;
+- bootstrap PR #1 self-review, all CI checks and merge;
+- one `shared` Kotlin Multiplatform module;
+- Kotlin targets: Android, `iosX64`, `iosArm64` and `iosSimulatorArm64`;
+- Compose Multiplatform runtime, Foundation, Material 3 and resources foundation;
+- common Koin module and platform capability feature flags;
+- `ProductIdentity` moved to `commonMain` without changing its inherited Kotlin package;
+- existing Android app consumes `:shared`;
+- SwiftUI iOS shell hosts the Compose `UIViewController`;
+- Xcode project generated reproducibly from `iosApp/project.yml`;
+- provisional unsigned build bundle identifier `com.yugahashimoto.smacode`;
+- VM support remains absent and compile-time excluded from the iOS shell;
+- Android CI extended with KMP structure checks and shared tests;
+- macOS iOS/KMP CI added for shared tests, Apple framework links, Xcode project reproducibility, unsigned app build and Kotlin/Native simulator tests.
+
+## Local verification
+
+- SmaCode bootstrap integrity check: passed;
+- KMP foundation structure/compatibility check: passed;
+- all GitHub Actions YAML files parsed successfully;
+- XcodeGen regeneration produced an identical `project.pbxproj`;
+- `Info.plist` validation: passed;
+- Android app JVM tests: 570 tests across 88 suites, 0 failures, 0 errors, 0 skipped;
+- shared Android/JVM tests: 2 tests, 0 failures, 0 errors, 0 skipped;
+- Android debug assemble: passed;
+- Android release assemble: passed, unsigned;
+- Android lint: passed;
+- detekt: passed (`NO-SOURCE` at the root);
+- Spotless: passed;
+- `iosX64` debug framework link: passed;
+- `iosArm64` debug framework link: passed;
+- `iosSimulatorArm64` debug framework link: passed;
+- unsigned generic iOS Simulator app build: passed for arm64 and x86_64;
+- final Gradle gate: `BUILD SUCCESSFUL`, 208 actionable tasks.
 
 ## In progress
 
-- commit and push this final PR/CI/Issue metadata update;
-- re-check the resulting PR CI run;
-- merge PR #1 after the final checks remain green;
-- create `feat/smacode-kmp-foundation` from a fresh `origin/main` worktree.
+- final diff and security review;
+- commit and push `feat/smacode-kmp-foundation`;
+- create the Issue #2 pull request;
+- inspect GitHub-hosted Android and macOS CI;
+- repair any real CI-only failure without disabling tests;
+- update this file with the final commit, PR and CI references.
 
 ## Blocked
 
 - Android physical-device regression: no Android device is connected;
 - iOS physical testing: no usable connected iPhone or iPad;
-- iOS Simulator verification: no available simulator device/runtime was listed;
-- iOS VM PoC: QEMU/UTM test environment and a physical iOS device are unavailable;
-- Apple bundle ID, Team and provisioning verification: no production Apple account mutation was attempted;
+- local Kotlin/Native simulator test execution: the existing `~/Library/Developer/CoreSimulator` path is redirected to an external volume, and CoreSimulatorService cannot create device state in that redirected store;
+- Apple Developer Team, Bundle ID registration and provisioning verification: no production Apple account mutation was attempted;
 - Android production signing and Play upgrade decision: existing signing/store evidence is unavailable;
+- iOS VM PoC: QEMU/UTM test environment and physical-device measurements are unavailable;
 - Claude Code and Antigravity redistribution: authoritative redistribution permission is not established.
 
 ## Next exact task
 
-Push this final status update, verify the resulting PR checks, merge PR #1 if they remain green, then create `feat/smacode-kmp-foundation` from a fresh `origin/main` using `scripts/new-worktree.sh` and implement Issue #2 without moving production features yet.
+Commit and push the locally verified KMP foundation, create the Issue #2 pull request, wait for Android and macOS CI, fix any CI-only defects, self-review and merge only while all checks are green. After merge, create `refactor/smacode-shared-api-models` from a fresh `origin/main` worktree for Issue #3.
 
 ## Android verification
 
-- pre-change debug assemble: passed;
-- pre-change release assemble: passed, unsigned because production signing material was not supplied;
-- pre-change unit tests, lint, detekt and Spotless: passed;
-- post-change debug assemble: passed;
-- post-change release assemble: passed, unsigned;
-- post-change unit tests: 570 passed, 0 failed;
-- post-change lint: passed;
-- post-change detekt: passed (`NO-SOURCE` at the root);
-- post-change Spotless: passed; an inherited non-converging diagnostic for `ClaudeCodeInstaller.kt` remains informational;
+- debug build: build verified locally;
+- release build: build verified locally, unsigned;
+- app JVM tests: unit-test verified locally, 570 passed;
+- shared JVM tests: unit-test verified locally, 2 passed;
+- lint/static analysis/format: tool verified locally;
 - physical device: not tested;
-- OpenCode local: code review, compile and JVM tests only in this session;
-- Claude Code local: code review, compile and JVM tests only in this session;
-- Antigravity local: code review, compile and JVM tests only in this session.
+- OpenCode local: existing code compiled and JVM tests passed; runtime behavior not physically tested in this phase;
+- Claude Code local: existing code compiled and JVM tests passed; runtime behavior not physically tested in this phase;
+- Antigravity local: existing code compiled and JVM tests passed; runtime behavior not physically tested in this phase.
 
 ## iOS verification
 
-- `iosApp`: not implemented in this bootstrap pull request;
-- simulator build: not implemented and no simulator runtime/device is available;
-- iOS unit tests: not implemented;
+- SwiftUI app shell: build verified locally;
+- Compose shared framework, `iosX64`: link verified locally;
+- Compose shared framework, `iosArm64`: link verified locally;
+- Compose shared framework, `iosSimulatorArm64`: link verified locally;
+- generic iOS Simulator app, arm64 + x86_64: build verified locally;
+- Xcode project reproducibility: verified locally;
+- Kotlin/Native simulator test binary: compiled and linked locally;
+- Kotlin/Native simulator test execution: not run locally because CoreSimulator cannot create device state in the redirected store;
 - physical device: not tested;
-- Remote OpenCode: architecture and migration plan only;
+- Remote OpenCode features: not implemented in this foundation phase;
 - Keychain, Bonjour, speech, TTS, App Intents and WidgetKit: not implemented.
 
 ## VM PoC verification
@@ -101,9 +118,12 @@ Not performed. Status: `UNVERIFIED`.
 
 ## Verification still required
 
+- GitHub-hosted macOS KMP/iOS CI;
+- Kotlin/Native test execution on a working simulator;
 - Android physical smoke and regression suite;
-- KMP shared-module and iOS simulator foundation;
-- iOS Remote contract, simulator and physical-device tests;
+- iOS app launch and interaction on Simulator;
+- iOS physical-device build, signing and launch;
+- iOS Remote contract and end-to-end tests;
 - VM Phase 0 measurements on physical iPhone/iPad;
 - authoritative legal review for bundled runtimes and VM components;
 - Play signing/update-path verification;
@@ -111,11 +131,13 @@ Not performed. Status: `UNVERIFIED`.
 
 ## Known risks
 
+- Kotlin 2.0.21 reports Xcode 26.4 as newer than its maximum tested Xcode 16.0;
+- the local CoreSimulator data directory redirection prevents simulator creation by CoreSimulatorService;
+- debug Compose frameworks are large and are not representative of optimized release/App Store size;
 - monolithic settings repository;
 - path-only workspace model;
 - `OpenCodeBackend` represents multiple agent families;
 - Room schema export is disabled;
-- no current iOS code or baseline;
 - VM and CLI redistribution are unresolved;
 - App Store background execution and VM restrictions;
 - inherited Android build warnings;
@@ -123,15 +145,14 @@ Not performed. Status: `UNVERIFIED`.
 
 ## Decisions made
 
-- retain Android `applicationId`, namespace, Kotlin packages and compatibility identifiers during bootstrap;
-- use the exact user-visible spelling `SmaCode`;
-- preserve complete Git history and tags in an independent public repository;
-- migrate incrementally rather than using a big-bang rewrite;
-- use Compose Multiplatform conditionally and Ktor for shared transport;
-- introduce SQLDelight only with non-destructive Room migration and rollback tests;
-- redesign the runtime boundary with `AgentBackend`, `RuntimeHost`, `AgentDriver`, `WorkspaceAccess` and platform services;
-- deliver iOS Remote-first;
-- isolate VM experiments from production KMP code;
-- compile-time exclude VM code and binaries from the initial App Store target;
-- use Android Keystore-backed storage and iOS Keychain for secrets;
-- require a typed workspace abstraction rather than raw path strings.
+- retain Android `applicationId`, namespace, Kotlin packages and compatibility identifiers;
+- use one minimally sized `shared` module rather than early module proliferation;
+- allow `androidx.compose.*` in `commonMain` because it is the Compose Multiplatform API, while rejecting Android-only imports;
+- keep existing Android UI and runtime behavior unchanged in the foundation PR;
+- expose capabilities rather than branching shared UI on OS names;
+- use a static `SmaCodeShared` framework for the iOS shell;
+- generate the Xcode project from XcodeGen and verify deterministic output;
+- treat `com.yugahashimoto.smacode` as a provisional unsigned build identifier until Apple availability and Team configuration are verified;
+- keep iOS VM code and binaries absent from the initial app target;
+- run simulator creation and Kotlin/Native execution tests on GitHub-hosted macOS CI because the local CoreSimulator store is unusable;
+- proceed next with shared models and parsers only after the foundation PR is merged.
