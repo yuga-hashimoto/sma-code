@@ -14,14 +14,20 @@
 
 ## Latest commit
 
-Latest local commit: `29fc0d2` (`docs: record SmaCode KMP foundation verification`). The latest implementation commit is `bda1391` and the branch base is merged bootstrap commit `75f6886efed978971342a573360d3a8590904255`.
+- Latest implementation commit: `bda139191bf0d771b65f6ad91372b1b3b73f5909` (`feat: add SmaCode iOS shell and KMP CI`).
+- Latest pre-status commit: `8dd8f89cfab89338d8d39e4d3e6ecfab69528ebf` (`docs: correct KMP foundation commit status`).
+- Branch base: merged bootstrap commit `75f6886efed978971342a573360d3a8590904255`.
 
 ## Pull requests
 
 - PR #1: `https://github.com/yuga-hashimoto/sma-code/pull/1`
-- State: merged
-- Merge commit: `75f6886efed978971342a573360d3a8590904255`
-- Current KMP foundation PR: not yet created at this snapshot
+  - state: merged
+  - merge commit: `75f6886efed978971342a573360d3a8590904255`
+- PR #9: `https://github.com/yuga-hashimoto/sma-code/pull/9`
+  - title: `feat: establish SmaCode KMP foundation`
+  - issue: closes #2
+  - state: open and mergeable
+  - initial Android and macOS checks: all passed
 
 ## Completed
 
@@ -41,7 +47,20 @@ Latest local commit: `29fc0d2` (`docs: record SmaCode KMP foundation verificatio
 - provisional unsigned build bundle identifier `com.yugahashimoto.smacode`;
 - VM support remains absent and compile-time excluded from the iOS shell;
 - Android CI extended with KMP structure checks and shared tests;
-- macOS iOS/KMP CI added for shared tests, Apple framework links, Xcode project reproducibility, unsigned app build and Kotlin/Native simulator tests.
+- macOS iOS/KMP CI added for shared tests, Apple framework links, Xcode project reproducibility, unsigned app build and Kotlin/Native Simulator tests;
+- PR #9 initial CI passed:
+  - commitlint;
+  - Android static analysis;
+  - Android lint;
+  - Android test and build;
+  - macOS KMP/iOS workflow;
+- GitHub-hosted macOS verification passed:
+  - 3 Apple framework links;
+  - XcodeGen regeneration;
+  - `Info.plist` validation;
+  - unsigned generic iOS Simulator app build;
+  - temporary Simulator creation;
+  - Kotlin/Native `iosSimulatorArm64Test` execution.
 
 ## Local verification
 
@@ -63,20 +82,35 @@ Latest local commit: `29fc0d2` (`docs: record SmaCode KMP foundation verificatio
 - unsigned generic iOS Simulator app build: passed for arm64 and x86_64;
 - final Gradle gate: `BUILD SUCCESSFUL`, 208 actionable tasks.
 
+## GitHub CI verification
+
+- Android CI run: `https://github.com/yuga-hashimoto/sma-code/actions/runs/30736430872`
+  - static analysis: passed;
+  - lint: passed;
+  - test and build: passed.
+- Commit lint run: `https://github.com/yuga-hashimoto/sma-code/actions/runs/30736430861` — passed.
+- iOS and KMP CI run: `https://github.com/yuga-hashimoto/sma-code/actions/runs/30736430886`
+  - status: passed;
+  - duration: 17m57s;
+  - shared JVM tests: passed;
+  - Apple frameworks: passed;
+  - Xcode project reproducibility: passed;
+  - unsigned iOS Simulator build: passed;
+  - Kotlin/Native Simulator test execution: passed.
+
 ## In progress
 
-- final diff and security review;
-- commit and push `feat/smacode-kmp-foundation`;
-- create the Issue #2 pull request;
-- inspect GitHub-hosted Android and macOS CI;
-- repair any real CI-only failure without disabling tests;
-- update this file with the final commit, PR and CI references.
+- commit and push this final PR/CI status update;
+- verify the resulting docs-only CI rerun;
+- add the final self-review comment;
+- merge PR #9 only while all checks remain green;
+- create `refactor/smacode-shared-api-models` from fresh `origin/main` for Issue #3.
 
 ## Blocked
 
 - Android physical-device regression: no Android device is connected;
 - iOS physical testing: no usable connected iPhone or iPad;
-- local Kotlin/Native simulator test execution: the existing `~/Library/Developer/CoreSimulator` path is redirected to an external volume, and CoreSimulatorService cannot create device state in that redirected store;
+- local Simulator execution: the existing `~/Library/Developer/CoreSimulator` path is redirected to an external volume, and CoreSimulatorService cannot create device state in that redirected store;
 - Apple Developer Team, Bundle ID registration and provisioning verification: no production Apple account mutation was attempted;
 - Android production signing and Play upgrade decision: existing signing/store evidence is unavailable;
 - iOS VM PoC: QEMU/UTM test environment and physical-device measurements are unavailable;
@@ -84,15 +118,15 @@ Latest local commit: `29fc0d2` (`docs: record SmaCode KMP foundation verificatio
 
 ## Next exact task
 
-Commit and push the locally verified KMP foundation, create the Issue #2 pull request, wait for Android and macOS CI, fix any CI-only defects, self-review and merge only while all checks are green. After merge, create `refactor/smacode-shared-api-models` from a fresh `origin/main` worktree for Issue #3.
+Commit and push this final status update, confirm the docs-only CI rerun is green, add the self-review result, and merge PR #9. After merge, update `origin/main` and create `refactor/smacode-shared-api-models` with `scripts/new-worktree.sh` for Issue #3.
 
 ## Android verification
 
-- debug build: build verified locally;
-- release build: build verified locally, unsigned;
-- app JVM tests: unit-test verified locally, 570 passed;
-- shared JVM tests: unit-test verified locally, 2 passed;
-- lint/static analysis/format: tool verified locally;
+- debug build: build verified locally and in GitHub CI;
+- release build: build verified locally and in GitHub CI, unsigned;
+- app JVM tests: unit-test verified locally and in GitHub CI, 570 passed locally;
+- shared JVM tests: unit-test verified locally and in Android/macOS CI, 2 passed locally;
+- lint/static analysis/format: verified locally and in GitHub CI;
 - physical device: not tested;
 - OpenCode local: existing code compiled and JVM tests passed; runtime behavior not physically tested in this phase;
 - Claude Code local: existing code compiled and JVM tests passed; runtime behavior not physically tested in this phase;
@@ -100,14 +134,15 @@ Commit and push the locally verified KMP foundation, create the Issue #2 pull re
 
 ## iOS verification
 
-- SwiftUI app shell: build verified locally;
-- Compose shared framework, `iosX64`: link verified locally;
-- Compose shared framework, `iosArm64`: link verified locally;
-- Compose shared framework, `iosSimulatorArm64`: link verified locally;
-- generic iOS Simulator app, arm64 + x86_64: build verified locally;
-- Xcode project reproducibility: verified locally;
-- Kotlin/Native simulator test binary: compiled and linked locally;
-- Kotlin/Native simulator test execution: not run locally because CoreSimulator cannot create device state in the redirected store;
+- SwiftUI app shell: build verified locally and in GitHub-hosted macOS CI;
+- Compose shared framework, `iosX64`: link verified locally and in CI;
+- Compose shared framework, `iosArm64`: link verified locally and in CI;
+- Compose shared framework, `iosSimulatorArm64`: link verified locally and in CI;
+- generic iOS Simulator app, arm64 + x86_64: build verified locally and in CI;
+- Xcode project reproducibility: verified locally and in CI;
+- Kotlin/Native Simulator test binary: compiled and linked locally;
+- Kotlin/Native Simulator test execution: passed on a temporary GitHub-hosted Simulator;
+- iOS app UI launch and interaction: not tested;
 - physical device: not tested;
 - Remote OpenCode features: not implemented in this foundation phase;
 - Keychain, Bonjour, speech, TTS, App Intents and WidgetKit: not implemented.
@@ -118,8 +153,7 @@ Not performed. Status: `UNVERIFIED`.
 
 ## Verification still required
 
-- GitHub-hosted macOS KMP/iOS CI;
-- Kotlin/Native test execution on a working simulator;
+- final docs-only PR #9 CI rerun;
 - Android physical smoke and regression suite;
 - iOS app launch and interaction on Simulator;
 - iOS physical-device build, signing and launch;
@@ -131,8 +165,8 @@ Not performed. Status: `UNVERIFIED`.
 
 ## Known risks
 
-- Kotlin 2.0.21 reports Xcode 26.4 as newer than its maximum tested Xcode 16.0;
-- the local CoreSimulator data directory redirection prevents simulator creation by CoreSimulatorService;
+- Kotlin 2.0.21 reports local Xcode 26.4 as newer than its maximum tested Xcode 16.0;
+- the local CoreSimulator data-directory redirection prevents Simulator creation by CoreSimulatorService;
 - debug Compose frameworks are large and are not representative of optimized release/App Store size;
 - monolithic settings repository;
 - path-only workspace model;
@@ -154,5 +188,5 @@ Not performed. Status: `UNVERIFIED`.
 - generate the Xcode project from XcodeGen and verify deterministic output;
 - treat `com.yugahashimoto.smacode` as a provisional unsigned build identifier until Apple availability and Team configuration are verified;
 - keep iOS VM code and binaries absent from the initial app target;
-- run simulator creation and Kotlin/Native execution tests on GitHub-hosted macOS CI because the local CoreSimulator store is unusable;
-- proceed next with shared models and parsers only after the foundation PR is merged.
+- use GitHub-hosted macOS CI for Simulator creation and Kotlin/Native execution while the local redirected Simulator store is unusable;
+- proceed next with shared models and parsers only after PR #9 is merged.
