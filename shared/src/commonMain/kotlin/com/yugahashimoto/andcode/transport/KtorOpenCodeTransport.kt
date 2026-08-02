@@ -3,6 +3,9 @@ package com.yugahashimoto.andcode.transport
 import com.yugahashimoto.andcode.core.api.Clock
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.network.sockets.ConnectTimeoutException
+import io.ktor.client.network.sockets.SocketTimeoutException
+import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeoutConfig
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.header
@@ -25,6 +28,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.isActive
+import kotlinx.io.IOException
 import kotlin.concurrent.Volatile
 
 class KtorOpenCodeTransport(
@@ -296,17 +300,49 @@ class KtorOpenCodeTransport(
     private fun normalize(
         operation: String,
         error: Throwable,
-    ): TransportError =
-        when {
-            error is TransportError -> error
-            error::class.simpleName?.contains("SSL", true) == true -> TransportError.Tls(operation)
-            error::class.simpleName?.contains("Timeout", true) == true -> TransportError.Timeout(operation, "unknown")
-            error::class.simpleName?.contains(
-                "Connect",
-                true,
-            ) == true || error::class.simpleName?.contains("Address", true) == true -> TransportError.ConnectionRefused(operation)
-            else -> TransportError.Unknown(operation)
+    ): TransportError {
+        // Walk the full cause chain: engines wrap the real failure (IOException around an
+        // SSLException, DarwinHttpRequestException around an NSError, ...). Classify the most
+        // specific cause instead of only the outermost class name.
+        var current: Throwable? = error
+        val seen = mutableSetOf<Throwable>()
+        var sawIo = false
+        while (current != null && seen.add(current)) {
+            when (current) {
+                is TransportError -> return current
+                is HttpRequestTimeoutException -> return TransportError.Timeout(operation, "request")
+                is ConnectTimeoutException -> return TransportError.Timeout(operation, "connect")
+                is SocketTimeoutException -> return TransportError.Timeout(operation, "socket")
+            }
+            if (current is IOException) sawIo = true
+            classifyPlatformError(current, operation)?.let { return it }
+            classifyByName(current, operation)?.let { return it }
+            current = current.cause
         }
+        // Legacy retries every non-HTTP cause for SSE; keep generic I/O failures retryable and
+        // bounded instead of surfacing them as the non-retryable Unknown.
+        return if (sawIo) TransportError.Network(operation) else TransportError.Unknown(operation)
+    }
+
+    private fun classifyByName(
+        error: Throwable,
+        operation: String,
+    ): TransportError? {
+        val name = error::class.simpleName ?: return null
+        return when {
+            name.contains("SSL", true) ||
+                name.contains("TLS", true) ||
+                name.contains("Certificate", true) -> TransportError.Tls(operation)
+            name.contains("Timeout", true) ||
+                name.contains("TimedOut", true) -> TransportError.Timeout(operation, "unknown")
+            name.contains("Connect", true) ||
+                name.contains("Refused", true) ||
+                name.contains("UnresolvedAddress", true) ||
+                name.contains("UnknownHost", true) ||
+                name.contains("NoRouteToHost", true) -> TransportError.ConnectionRefused(operation)
+            else -> null
+        }
+    }
 
     private fun backoff(attempt: Int): Long =
         (config.retry.initialDelayMillis * (1L shl attempt.coerceAtMost(5))).coerceAtMost(config.retry.maxDelayMillis)
