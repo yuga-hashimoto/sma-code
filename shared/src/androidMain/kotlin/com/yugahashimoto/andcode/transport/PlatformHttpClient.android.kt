@@ -4,22 +4,12 @@ import com.yugahashimoto.andcode.core.api.SharedOpenCodeApi
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.serialization.kotlinx.json.json
-import kotlinx.serialization.json.Json
 import okhttp3.CertificatePinner
 
 actual fun platformHttpClient(config: TransportConfig): HttpClient =
     HttpClient(OkHttp) {
-        install(ContentNegotiation) {
-            json(
-                Json {
-                    ignoreUnknownKeys = true
-                    isLenient = true
-                    encodeDefaults = true
-                },
-            )
-        }
+        // REST keeps the legacy 15s connect / 120s read / 30s write policy; the SSE request
+        // overrides its own request/socket timeouts per request (see KtorOpenCodeTransport).
         install(HttpTimeout) {
             connectTimeoutMillis = config.timeouts.connectMillis
             requestTimeoutMillis = config.timeouts.readMillis

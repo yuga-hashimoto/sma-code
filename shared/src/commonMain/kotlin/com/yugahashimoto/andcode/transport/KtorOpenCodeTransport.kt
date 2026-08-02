@@ -2,7 +2,8 @@ package com.yugahashimoto.andcode.transport
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
-import io.ktor.client.request.get
+import io.ktor.client.plugins.HttpTimeoutConfig
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.header
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
@@ -94,6 +95,14 @@ class KtorOpenCodeTransport(
                             method = HttpMethod.Get
                             header(HttpHeaders.Accept, "text/event-stream")
                             header(HttpHeaders.CacheControl, "no-cache")
+                            // The event stream must never be killed by the finite REST timeouts:
+                            // legacy uses readTimeout(0) for SSE. Disable both the overall request
+                            // timeout and the socket idle timeout for this request only, leaving the
+                            // REST request/socket timeouts on the shared client untouched.
+                            timeout {
+                                requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
+                                socketTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
+                            }
                             authHeaders()
                         }
                     if (!response.status.isSuccess()) {

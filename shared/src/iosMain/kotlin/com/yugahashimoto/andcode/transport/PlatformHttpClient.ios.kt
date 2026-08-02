@@ -4,27 +4,18 @@ import com.yugahashimoto.andcode.core.api.SharedOpenCodeApi
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
 import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.serialization.kotlinx.json.json
-import kotlinx.serialization.json.Json
 
 actual fun platformHttpClient(config: TransportConfig): HttpClient =
     HttpClient(Darwin) {
-        install(ContentNegotiation) {
-            json(
-                Json {
-                    ignoreUnknownKeys = true
-                    isLenient = true
-                    encodeDefaults = true
-                },
-            )
-        }
+        // REST keeps the legacy timeout policy; the SSE request overrides its own request/socket
+        // timeouts per request (see KtorOpenCodeTransport). Darwin retains ATS and Apple's normal
+        // certificate/hostname evaluation: no trust-all handler and no custom certificate pinning
+        // on iOS (Android carries the optional per-profile SHA-256 pin).
         install(HttpTimeout) {
             connectTimeoutMillis = config.timeouts.connectMillis
             requestTimeoutMillis = config.timeouts.readMillis
             socketTimeoutMillis = config.timeouts.readMillis
         }
-        // Darwin retains ATS and Apple's normal certificate/hostname evaluation.
     }
 
 actual fun platformTransport(config: TransportConfig): KtorOpenCodeTransport {
