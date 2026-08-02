@@ -14,7 +14,7 @@
 
 ## Latest commit
 
-The inherited base is `b7d01045cf01dc9c4d1854eaaf48b4f049d97996`. Bootstrap changes are verified and awaiting their first commits at this snapshot. Update this field after each commit and push.
+Latest local bootstrap commit: `a37c8bd` (`chore: introduce SmaCode repository branding`). The inherited base remains `b7d01045cf01dc9c4d1854eaaf48b4f049d97996`.
 
 ## Open pull requests
 
@@ -45,8 +45,7 @@ None at this pre-push snapshot. The bootstrap pull request will be recorded here
 
 ## In progress
 
-- create the bootstrap commits;
-- push `chore/bootstrap-smacode-repository`;
+- push the two verified bootstrap commits on `chore/bootstrap-smacode-repository`;
 - create and self-review the first pull request;
 - inspect and repair pull-request CI if necessary;
 - create scoped next-phase issues;
