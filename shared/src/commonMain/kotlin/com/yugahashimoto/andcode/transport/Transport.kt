@@ -28,9 +28,9 @@ sealed class TransportError(
 
     class RateLimited(operation: String, retryAfterMillis: Long?) : TransportError("Request rate limited", 429, operation, retryAfterMillis)
 
-    class Server(operation: String, statusCode: Int) : TransportError("OpenCode server error", statusCode, operation)
+    class Server(operation: String, statusCode: Int, message: String = "OpenCode server error") : TransportError(message, statusCode, operation)
 
-    class Http(operation: String, statusCode: Int) : TransportError("OpenCode HTTP error", statusCode, operation)
+    class Http(operation: String, statusCode: Int, message: String = "OpenCode HTTP error") : TransportError(message, statusCode, operation)
 
     class Parse(operation: String, causeType: String) : TransportError("Malformed response ($causeType)", operation = operation)
 

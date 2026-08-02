@@ -264,31 +264,36 @@ class KtorOpenCodeTransport(
         password: String,
     ): String = kotlin.io.encoding.Base64.encode("$username:$password".encodeToByteArray())
 
+    /**
+     * The literal auth materials of this transport, so an error body that echoes them back is
+     * scrubbed before entering any message, log or diagnostic.
+     */
+    private fun ownSecrets(): List<String> =
+        when (val auth = config.auth) {
+            AuthMaterial.None -> emptyList()
+            is AuthMaterial.Basic -> {
+                val username = auth.username.ifBlank { "opencode" }
+                listOf("$username:${auth.password}", encodeBasic(username, auth.password), auth.password)
+            }
+            is AuthMaterial.Bearer -> listOf(auth.token)
+            is AuthMaterial.ApiKey -> listOf(auth.value)
+        }
+
     private fun mapStatus(
         status: Int,
         operation: String,
         retryAfter: String?,
         body: String,
     ): TransportError {
+        // Legacy parity: 401/403 and the auth/provider-auth/OAuth routes never carry a body
+        // snippet; every other error keeps the first three non-blank lines, redacted and bounded.
         val safe =
-            if (status == 401 || status == 403 ||
-                operation.contains(
-                    "auth",
-                )
-            ) {
+            if (status == 401 || status == 403 || TransportRedactor.isSensitivePath(operation)) {
                 ""
             } else {
-                body.take(config.redaction.maxErrorSnippetChars)
+                TransportRedactor.errorSnippet(body, config.redaction.maxErrorSnippetChars, ownSecrets())
             }
-        val suffix =
-            if (safe.isBlank()) {
-                ""
-            } else {
-                ": ${safe.replace(
-                    Regex("(?i)(password|token|api[- ]?key|authorization)\\s*[:=]\\s*[^\\s,;]+"),
-                    "[REDACTED]",
-                )}"
-            }
+        val suffix = if (safe.isBlank()) "" else ": $safe"
         return when (status) {
             400 -> TransportError.BadRequest(operation, "Bad request$suffix")
             401 -> TransportError.Unauthorized(operation)
@@ -296,8 +301,8 @@ class KtorOpenCodeTransport(
             404 -> TransportError.NotFound(operation)
             409 -> TransportError.Conflict(operation, "Conflict$suffix")
             429 -> TransportError.RateLimited(operation, RetryAfter.parseMillis(retryAfter, clock.nowEpochMillis()))
-            in 500..599 -> TransportError.Server(operation, status)
-            else -> TransportError.Http(operation, status)
+            in 500..599 -> TransportError.Server(operation, status, "OpenCode server error$suffix")
+            else -> TransportError.Http(operation, status, "OpenCode HTTP error$suffix")
         }
     }
 
