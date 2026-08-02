@@ -85,6 +85,9 @@ jobs:
       - name: Validate SmaCode branding and compatibility
         run: python scripts/check_smacode_bootstrap.py
 
+      - name: Validate KMP foundation
+        run: python scripts/check_kmp_foundation.py
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
@@ -111,6 +114,9 @@ jobs:
           assert {'arm64-v8a', 'x86_64'} == set(lock['architectures'])
           assert all(item['packages'] for item in lock['architectures'].values())
           PY
+
+      - name: Run shared tests
+        run: ./gradlew :shared:testDebugUnitTest
 
       - name: Test and build debug APK
         # See release.yml for why this is AND_CODE_-prefixed rather than GITHUB_CLIENT_ID directly

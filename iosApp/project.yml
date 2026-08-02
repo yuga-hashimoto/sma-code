@@ -1,0 +1,53 @@
+name: SmaCode
+options:
+  minimumXcodeGenVersion: 2.46.0
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    SWIFT_VERSION: 5.0
+    MARKETING_VERSION: 0.1.0
+    CURRENT_PROJECT_VERSION: 1
+    CLANG_ENABLE_MODULES: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+targets:
+  SmaCode:
+    type: application
+    platform: iOS
+    sources:
+      - path: SmaCode
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.yugahashimoto.smacode
+        PRODUCT_NAME: SmaCode
+        INFOPLIST_FILE: SmaCode/Info.plist
+        FRAMEWORK_SEARCH_PATHS:
+          - "$(inherited)"
+          - "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
+        OTHER_LDFLAGS:
+          - "$(inherited)"
+          - "-framework"
+          - "SmaCodeShared"
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+    preBuildScripts:
+      - name: Build SmaCode shared framework
+        shell: /bin/sh
+        basedOnDependencyAnalysis: false
+        script: |
+          if [ "YES" = "$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED" ]; then
+            echo "Skipping Gradle framework build because OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED=YES"
+            exit 0
+          fi
+          cd "$SRCROOT/.."
+          ./gradlew :shared:embedAndSignAppleFrameworkForXcode
+schemes:
+  SmaCode:
+    build:
+      targets:
+        SmaCode: all
+    run:
+      config: Debug
+    archive:
+      config: Release
