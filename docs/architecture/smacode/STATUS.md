@@ -17,7 +17,7 @@
 - Issue #2, the KMP foundation, is complete.
 - PR #9 (`feat: establish SmaCode KMP foundation`) is merged.
 - Issue #3 remains open pending its documented merge confirmation.
-- Issue #4 implementation is complete on this branch; no PR has been created yet, per the execution request.
+- Issue #4 implementation and independent-review hardening are complete on this branch; no PR has been created yet, per the execution request.
 - Issue #4 title: `SmaCode Issue #4: Agent Backend and Runtime Host Adapters`.
 - Issue #4 merge state: not merged; implementation commits are `106840e`, `2537fd6`, and `ca7efc3`.
 - Latest implementation commit: `ca7efc3` (`style: format agent backend adapters`).
@@ -104,7 +104,7 @@ Platform implementations are present in both platform source sets:
 
 ## Common test coverage
 
-The 79-test shared baseline remains green; Issue #4 adds 4 contract tests for a total of 83 shared JVM tests. Android tests remain at the 531-test baseline.
+The 79-test shared baseline remains green; Issue #4 now has 7 contract tests for a total of 86 shared JVM tests. Android tests are 540 total, including review regression coverage.
 
 ## Local verification
 
@@ -114,8 +114,8 @@ The 79-test shared baseline remains green; Issue #4 adds 4 contract tests for a 
 - Android lint passes.
 - Spotless passes.
 - detekt passes.
-- App JVM tests: 531 passed.
-- Shared JVM tests: 83 passed (79 baseline + 4 Issue #4 tests).
+- App JVM tests: 540 passed (531 baseline + 9 Issue #4 review tests).
+- Shared JVM tests: 86 passed (79 baseline + 7 Issue #4 tests).
 - `iosX64` debug framework link passes.
 - `iosArm64` debug framework link passes.
 - `iosSimulatorArm64` debug framework link passes.

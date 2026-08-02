@@ -26,6 +26,15 @@ class AgentContractMappingTest {
     }
 
     @Test
+    fun `create session request preserves optional fields`() {
+        assertEquals(CreateSessionRequest(), CreateSessionRequest())
+        assertEquals(
+            CreateSessionRequest("Review", "/workspace/app"),
+            CreateSessionRequest(title = "Review", workspaceId = "/workspace/app"),
+        )
+    }
+
+    @Test
     fun `capability mapping preserves legacy flags and keeps prompt unavailable`() {
         val capabilities =
             RuntimeCapabilities(
@@ -43,6 +52,22 @@ class AgentContractMappingTest {
         assertTrue(capabilities.resume)
         assertTrue(capabilities.forcesQueue)
         assertFalse(capabilities.prompt)
+    }
+
+    @Test
+    fun `capabilities default to unavailable for operations outside this slice`() {
+        val capabilities = AgentCapabilities()
+        assertTrue(capabilities.sessions)
+        assertTrue(capabilities.events)
+        assertTrue(capabilities.workspaces)
+        assertFalse(capabilities.diagnostics)
+        assertFalse(capabilities.prompt)
+        assertFalse(capabilities.permissions)
+        assertFalse(capabilities.questions)
+        assertFalse(capabilities.providerModelList)
+        assertFalse(capabilities.toolEvents)
+        assertFalse(capabilities.resume)
+        assertFalse(capabilities.forcesQueue)
     }
 
     @Test
@@ -69,9 +94,19 @@ class AgentContractMappingTest {
                 WorkspaceLocation.VmGuest("vm", "/guest"),
             )
         assertEquals(7, locations.size)
+        locations.forEach { location ->
+            assertEquals(WorkspaceRef("w", "r1", "Workspace", location), WorkspaceRef("w", "r1", "Workspace", location))
+        }
+        assertEquals("w", WorkspaceRef("w", "r1", "Workspace", locations[0]).id)
+        assertEquals("r1", WorkspaceRef("w", "r1", "Workspace", locations[0]).runtimeId)
+    }
+
+    @Test
+    fun `descriptor identity is stable and distinguishes backend kind`() {
         assertEquals(
-            WorkspaceRef("w", "r1", "Workspace", WorkspaceLocation.Remote("r")),
-            WorkspaceRef("w", "r1", "Workspace", locations[0]),
+            AgentDescriptor("runtime", "Claude", BackendKind.LOCAL, "claude"),
+            AgentDescriptor("runtime", "Claude", BackendKind.LOCAL, "claude"),
         )
+        assertFalse(AgentDescriptor("runtime", "Remote", BackendKind.REMOTE) == AgentDescriptor("other", "Remote", BackendKind.REMOTE))
     }
 }

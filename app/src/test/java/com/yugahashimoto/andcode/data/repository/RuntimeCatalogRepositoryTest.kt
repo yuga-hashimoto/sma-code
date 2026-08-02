@@ -57,10 +57,19 @@ class RuntimeCatalogRepositoryTest {
             val state = repository.state.value
             assertEquals("mac", state.runtime?.id)
             assertEquals("1.18.3", state.health?.version)
+            assertEquals(true, state.agentHealth?.healthy)
+            assertEquals("1.18.3", state.agentHealth?.version)
             assertEquals(listOf("s1"), state.sessions.map { it.id })
+            assertEquals(listOf("s1"), state.agentSessions.map { it.id })
             assertEquals(listOf("opencode"), state.providers.connected)
             assertEquals(listOf("build"), state.agents.map { it.name })
             assertEquals(listOf("/workspace/app"), state.workspaces.map { it.path })
+            assertEquals(
+                listOf("/workspace/app"),
+                state.agentWorkspaces.map {
+                    (it.location as com.yugahashimoto.andcode.agent.WorkspaceLocation.Remote).runtimeWorkspaceId
+                },
+            )
             assertFalse(state.isRefreshing)
             assertNull(state.error)
         }
