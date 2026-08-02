@@ -25,7 +25,7 @@ class ClaudeStreamJsonParserTest {
     // ---- valid line types ----
 
     @Test
-    fun `reads the session id, model and catalogue from the init line`() {
+    fun `reads the session id and model and catalogue from the init line`() {
         val parsed =
             parser().parse(
                 """{"type":"system","subtype":"init","session_id":"abc","model":"claude-sonnet-5","slash_commands":["/review","/ship"],"skills":["pdf"]}""",

@@ -178,7 +178,7 @@ class AntigravityStreamJsonParserTest {
     }
 
     @Test
-    fun `ignores checkpoint, unknown and user_input steps`() {
+    fun `ignores checkpoint and unknown and user_input steps`() {
         val parser = parser()
         assertTrue(
             parser.parse(
