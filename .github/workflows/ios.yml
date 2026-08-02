@@ -1,0 +1,76 @@
+name: iOS and KMP CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-kmp-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kmp-and-ios:
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Validate KMP foundation
+        run: python scripts/check_kmp_foundation.py
+
+      - name: Run shared Android/JVM tests
+        run: ./gradlew :shared:testDebugUnitTest --stacktrace
+
+      - name: Compile Apple frameworks
+        run: |
+          ./gradlew \
+            :shared:linkDebugFrameworkIosX64 \
+            :shared:linkDebugFrameworkIosArm64 \
+            :shared:linkDebugFrameworkIosSimulatorArm64 \
+            --stacktrace
+
+      - name: Regenerate Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate --spec iosApp/project.yml --project iosApp
+          git diff --exit-code -- iosApp/SmaCode.xcodeproj
+
+      - name: Validate iOS property list
+        run: plutil -lint iosApp/SmaCode/Info.plist
+
+      - name: Build unsigned iOS Simulator app
+        run: |
+          xcodebuild \
+            -project iosApp/SmaCode.xcodeproj \
+            -scheme SmaCode \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Run Kotlin/Native simulator tests
+        run: |
+          DEVICE_NAME="SmaCode CI iPhone"
+          DEVICE_TYPE="$(xcrun simctl list devicetypes -j | python3 -c 'import json,sys; items=json.load(sys.stdin)["devicetypes"]; preferred=next((x for x in items if x["name"] == "iPhone 16 Pro"), items[0]); print(preferred["identifier"])')"
+          RUNTIME_ID="$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; items=[x for x in json.load(sys.stdin)["runtimes"] if x.get("isAvailable") and x["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS")]; print(items[-1]["identifier"])')"
+          DEVICE_UDID="$(xcrun simctl create "$DEVICE_NAME" "$DEVICE_TYPE" "$RUNTIME_ID")"
+          trap 'xcrun simctl shutdown "$DEVICE_UDID" >/dev/null 2>&1 || true; xcrun simctl delete "$DEVICE_UDID" >/dev/null 2>&1 || true' EXIT
+          xcrun simctl boot "$DEVICE_UDID"
+          xcrun simctl bootstatus "$DEVICE_UDID" -b
+          ./gradlew :shared:iosSimulatorArm64Test --device "$DEVICE_UDID" --stacktrace
