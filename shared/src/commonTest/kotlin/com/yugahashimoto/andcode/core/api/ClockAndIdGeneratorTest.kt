@@ -32,7 +32,7 @@ class ClockAndIdGeneratorTest {
             object : IdGenerator {
                 override fun newId() = "x"
             }
-        assertTrue(clock is Clock)
-        assertTrue(ids is IdGenerator)
+        assertEquals(0L, clock.nowEpochMillis())
+        assertEquals("x", ids.newId())
     }
 }
