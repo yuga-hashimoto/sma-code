@@ -22,12 +22,11 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readUTF8Line
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.yield
 import kotlinx.io.IOException
 import kotlin.concurrent.Volatile
 
@@ -140,6 +139,9 @@ class KtorOpenCodeTransport(
             }
 
             while (true) {
+                // Observe collector cancellation between reconnect attempts without racing the
+                // buffer-decoupled downstream.
+                yield()
                 publish("connecting")
                 var pendingFallback: String? = null
                 try {
@@ -194,10 +196,6 @@ class KtorOpenCodeTransport(
                         selectedPath = pendingFallback
                         continue
                     }
-                    if (!currentCoroutineContext().isActive) {
-                        publish("cancelled", termination = "cancelled")
-                        break
-                    }
                     // Clean EOF on a healthy stream: reconnect, but categorize it distinctly from
                     // a refused connection.
                     throw TransportError.StreamClosed(selectedPath)
@@ -205,10 +203,6 @@ class KtorOpenCodeTransport(
                     publish("cancelled", termination = "cancelled")
                     throw cancellation
                 } catch (error: Throwable) {
-                    if (!currentCoroutineContext().isActive) {
-                        publish("cancelled", termination = "cancelled")
-                        throw CancellationException("Event stream collection cancelled")
-                    }
                     val transportError = (error as? TransportError ?: normalize(selectedPath, error)).also(::recordError)
                     if (!transportError.retryableForSse) {
                         publish("failed", termination = "error:${transportError.category}")
