@@ -888,6 +888,17 @@ class ClaudeStreamJsonParserTest {
     }
 
     @Test
+    fun `successful result carrying response text idles without error`() {
+        val parsed =
+            parser().parse(
+                """{"type":"result","subtype":"success","result":"Done","session_id":"abc"}""",
+            )
+        assertTrue(parsed.turnFinished)
+        assertNull(parsed.errorMessage)
+        assertTrue(parsed.events.single() is OpenCodeEvent.SessionIdle)
+    }
+
+    @Test
     fun `surfaces a failed result as an error and then idles`() {
         val parsed = parser().parse("""{"type":"result","subtype":"error_during_execution","result":"boom"}""")
         assertEquals("boom", parsed.errorMessage)
@@ -949,10 +960,12 @@ class ClaudeStreamJsonParserTest {
     }
 
     @Test
-    fun `result with unknown subtype and no error idles the session`() {
+    fun `result with unknown subtype remains an error and then idles`() {
         val parsed = parser().parse("""{"type":"result","subtype":"weird","session_id":"abc"}""")
         assertTrue(parsed.turnFinished)
-        assertNull(parsed.errorMessage)
+        assertEquals("weird", parsed.errorMessage)
+        assertTrue(parsed.events.first() is OpenCodeEvent.SessionError)
+        assertTrue(parsed.events.last() is OpenCodeEvent.SessionIdle)
     }
 
     // ---- unknown line types ----
@@ -987,7 +1000,7 @@ Then edit the moved file:
 - Remove `import java.util.UUID`.
 - Add constructor params `private val clock: Clock,` and `private val idGenerator: IdGenerator,` after `private val json: Json,`.
 - Update `now()`, `newMessageId()`, and `parseContentBlock` as specified above.
-- Keep every other line unchanged.
+- Preserve result classification exactly: `subtype == "success"` remains successful even when `result` contains response text; explicit errors and non-success subtypes emit `SessionError`. The only additional robustness change allowed is treating a non-object or `null` stream `delta` as an empty parsed result instead of throwing.
 
 - [ ] **Step 3: Delete the old Android test**
 
@@ -1024,7 +1037,7 @@ Run:
 ./gradlew :shared:testDebugUnitTest --stacktrace
 ```
 
-Expected: GREEN — `ClaudeStreamJsonParserTest` 17 tests pass; running total in `:shared` 55.
+Expected: GREEN — `ClaudeStreamJsonParserTest` 18 tests pass; running total in `:shared` 56.
 
 - [ ] **Step 6: Verify Android compiles and tests pass**
 
@@ -1377,7 +1390,7 @@ Run:
 ./gradlew :shared:testDebugUnitTest --stacktrace
 ```
 
-Expected: GREEN — `AntigravityStreamJsonParserTest` 15 tests pass; running total in `:shared` 70.
+Expected: GREEN — `AntigravityStreamJsonParserTest` 15 tests pass; running total in `:shared` 71.
 
 - [ ] **Step 6: Verify Android compiles and tests pass**
 
@@ -1699,7 +1712,7 @@ Run:
 ./gradlew :shared:testDebugUnitTest --stacktrace
 ```
 
-Expected: GREEN — `SessionAggregationTest` 4 tests and `WorkspaceDiscoveryTest` 4 tests pass; running total in `:shared` 78.
+Expected: GREEN — `SessionAggregationTest` 4 tests and `WorkspaceDiscoveryTest` 4 tests pass; running total in `:shared` 79.
 
 - [ ] **Step 7: Verify Android compiles and remaining tests pass**
 
@@ -1752,7 +1765,7 @@ Run:
 ./gradlew :shared:testDebugUnitTest :shared:linkDebugFrameworkIosSimulatorArm64 --stacktrace
 ```
 
-Expected: GREEN — 78 common tests pass on Android JVM; iOS framework links.
+Expected: GREEN — 79 common tests pass on Android JVM; iOS framework links.
 
 - [ ] **Step 3: Run Android debug build and lint**
 
@@ -1981,7 +1994,7 @@ Moves pure OpenCode API/domain models, events, runtime capabilities, error types
 
 ## Testing
 
-- 78 common contract tests in \`shared/commonTest\` covering valid, malformed, partial, and unknown payloads.
+- 79 common contract tests in \`shared/commonTest\` covering valid, malformed, partial, and unknown payloads.
 - Android tests targeting moved code replaced by common equivalents.
 - \`scripts/check_shared_common_bounds.py\` guards against \`android.*\`, \`androidx.*\`, \`java.io.File\`, \`java.nio.file\`, \`java.util.UUID\`, \`System.currentTimeMillis\` in \`commonMain\`.
 - Android debug build, lint, remaining unit tests pass.
@@ -2030,9 +2043,9 @@ git branch -D refactor/smacode-shared-api-models
 | Gate | Command | Expected |
 |------|---------|----------|
 | commonMain boundary | `python3 scripts/check_shared_common_bounds.py` | `commonMain boundary check passed` |
-| shared Android JVM tests | `./gradlew :shared:testDebugUnitTest` | 78 tests, 0 failures |
+| shared Android JVM tests | `./gradlew :shared:testDebugUnitTest` | 79 tests, 0 failures |
 | shared iOS link | `./gradlew :shared:linkDebugFrameworkIosSimulatorArm64` | `BUILD SUCCESSFUL` |
-| shared iOS Native tests (CI) | `./gradlew :shared:iosSimulatorArm64Test` | 78 tests, 0 failures |
+| shared iOS Native tests (CI) | `./gradlew :shared:iosSimulatorArm64Test` | 79 tests, 0 failures |
 | Android compile | `./gradlew :app:compileDebugKotlin` | `BUILD SUCCESSFUL` |
 | Android unit tests | `./gradlew :app:testDebugUnitTest` | remaining tests, 0 failures |
 | Android debug build | `./gradlew :app:assembleDebug` | `BUILD SUCCESSFUL` |
@@ -2040,13 +2053,13 @@ git branch -D refactor/smacode-shared-api-models
 | Spotless | `./gradlew spotlessCheck` | `BUILD SUCCESSFUL` |
 | detekt | `./gradlew detekt` | `BUILD SUCCESSFUL` |
 
-## Shared commonTest inventory (78 tests)
+## Shared commonTest inventory (79 tests)
 
 - `KmpFoundationTest` — 2 (pre-existing)
 - `OpenCodeApiModelsTest` — 11
 - `OpenCodeEventParserTest` — 22 (valid 15, malformed 2, partial 3, unknown 2)
 - `ClockAndIdGeneratorTest` — 3
-- `ClaudeStreamJsonParserTest` — 17 (valid 9, malformed 2, partial 4, unknown 1, clock 1)
+- `ClaudeStreamJsonParserTest` — 18 (valid 10, malformed 2, partial 4, unknown 1, clock 1)
 - `AntigravityStreamJsonParserTest` — 15 (valid 9, clock 1, malformed 1, partial 4, unknown 1)
 
 ## File map (moved → commonMain)

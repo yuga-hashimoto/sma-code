@@ -109,6 +109,17 @@ class ClaudeStreamJsonParserTest {
     }
 
     @Test
+    fun `successful result carrying response text idles without error`() {
+        val parsed =
+            parser().parse(
+                """{"type":"result","subtype":"success","result":"Done","session_id":"abc"}""",
+            )
+        assertTrue(parsed.turnFinished)
+        assertNull(parsed.errorMessage)
+        assertTrue(parsed.events.single() is OpenCodeEvent.SessionIdle)
+    }
+
+    @Test
     fun `surfaces a failed result as an error and then idles`() {
         val parsed = parser().parse("""{"type":"result","subtype":"error_during_execution","result":"boom"}""")
         assertEquals("boom", parsed.errorMessage)
@@ -169,10 +180,12 @@ class ClaudeStreamJsonParserTest {
     }
 
     @Test
-    fun `result with unknown subtype and no error idles the session`() {
+    fun `result with unknown subtype remains an error and then idles`() {
         val parsed = parser().parse("""{"type":"result","subtype":"weird","session_id":"abc"}""")
         assertTrue(parsed.turnFinished)
-        assertNull(parsed.errorMessage)
+        assertEquals("weird", parsed.errorMessage)
+        assertTrue(parsed.events.first() is OpenCodeEvent.SessionError)
+        assertTrue(parsed.events.last() is OpenCodeEvent.SessionIdle)
     }
 
     // ---- unknown line types ----

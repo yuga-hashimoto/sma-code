@@ -123,7 +123,7 @@ class ClaudeStreamJsonParser(
         val claudeSessionId = root.string("session_id")
         val isError = root["is_error"]?.jsonPrimitive?.contentOrNull == "true"
         val subtype = root.string("subtype")
-        if (isError || root.string("result") != null) {
+        if (isError || (subtype != null && subtype != "success")) {
             val message = root.string("result") ?: subtype ?: "Claude Code reported an error"
             return Parsed(
                 events = listOf(OpenCodeEvent.SessionError(sessionId, message), OpenCodeEvent.SessionIdle(sessionId)),
