@@ -12,16 +12,13 @@ import kotlin.test.assertEquals
 @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
 class BasicAuthEncodingTest {
     @Test
-    fun basicAuthEncodesCredentialWhoseLengthIsDivisibleByThree() =
-        assertBasicAuth("alice", "secret", "YWxpY2U6c2VjcmV0")
+    fun basicAuthEncodesCredentialWhoseLengthIsDivisibleByThree() = assertBasicAuth("alice", "secret", "YWxpY2U6c2VjcmV0")
 
     @Test
-    fun basicAuthEncodesCredentialWithOnePaddingByte() =
-        assertBasicAuth("opencode", "password", "b3BlbmNvZGU6cGFzc3dvcmQ=")
+    fun basicAuthEncodesCredentialWithOnePaddingByte() = assertBasicAuth("opencode", "password", "b3BlbmNvZGU6cGFzc3dvcmQ=")
 
     @Test
-    fun basicAuthEncodesCredentialWithTwoPaddingBytes() =
-        assertBasicAuth("opencode", "pass", "b3BlbmNvZGU6cGFzcw==")
+    fun basicAuthEncodesCredentialWithTwoPaddingBytes() = assertBasicAuth("opencode", "pass", "b3BlbmNvZGU6cGFzcw==")
 
     @Test
     fun basicAuthEncodesShortAndSpecialCredentials() {

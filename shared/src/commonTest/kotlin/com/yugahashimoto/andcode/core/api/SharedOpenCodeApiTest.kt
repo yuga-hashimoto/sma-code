@@ -1,9 +1,9 @@
 package com.yugahashimoto.andcode.core.api
 
+import com.yugahashimoto.andcode.transport.ConnectionDiagnostics
 import com.yugahashimoto.andcode.transport.RestTransport
 import com.yugahashimoto.andcode.transport.SseEvent
 import com.yugahashimoto.andcode.transport.SseTransport
-import com.yugahashimoto.andcode.transport.ConnectionDiagnostics
 import com.yugahashimoto.andcode.transport.TransportError
 import com.yugahashimoto.andcode.transport.TransportResponse
 import kotlinx.coroutines.CancellationException

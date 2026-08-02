@@ -125,7 +125,13 @@ class TransportStatusMatrixTest {
     fun fixtureSessionsDecodeThroughApi() =
         runTest {
             val engine =
-                MockEngine { respond(TransportFixtures.FIXTURE_SESSIONS_JSON, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }
+                MockEngine {
+                    respond(
+                        TransportFixtures.FIXTURE_SESSIONS_JSON,
+                        HttpStatusCode.OK,
+                        headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                }
             val api = SharedOpenCodeApi(KtorOpenCodeTransport(engine, TransportConfig("https://example.test/")))
 
             val sessions = api.sessions()

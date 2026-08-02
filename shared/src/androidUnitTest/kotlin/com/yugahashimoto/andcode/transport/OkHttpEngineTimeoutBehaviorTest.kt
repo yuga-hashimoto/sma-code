@@ -49,7 +49,10 @@ class OkHttpEngineTimeoutBehaviorTest {
                             Thread.sleep(300)
                         }
                     }
-                }.apply { isDaemon = true; start() }
+                }.apply {
+                    isDaemon = true
+                    start()
+                }
 
             val transport = platformTransport(config(server.localPort, readMillis = 300))
 
@@ -81,7 +84,10 @@ class OkHttpEngineTimeoutBehaviorTest {
                             Thread.sleep(300)
                         }
                     }
-                }.apply { isDaemon = true; start() }
+                }.apply {
+                    isDaemon = true
+                    start()
+                }
 
             val transport = platformTransport(config(server.localPort, readMillis = 300))
 

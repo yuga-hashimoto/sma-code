@@ -40,13 +40,14 @@ class KtorOpenCodeTransport(
     private val endpoint: String? = config.normalizedEndpoint.getOrNull()?.let { it.trimEnd('/') + "/" }
     private val diagnosticsBase: String = endpoint ?: config.baseUrl
 
-    @Volatile private var currentDiagnostics = ConnectionDiagnostics(
-        host = hostOf(diagnosticsBase),
-        port = portOf(diagnosticsBase),
-        scheme = diagnosticsBase.substringBefore("://"),
-        engine = client.engine::class.simpleName ?: "ktor",
-        authScheme = authSchemeName(config.auth),
-    )
+    @Volatile private var currentDiagnostics =
+        ConnectionDiagnostics(
+            host = hostOf(diagnosticsBase),
+            port = portOf(diagnosticsBase),
+            scheme = diagnosticsBase.substringBefore("://"),
+            engine = client.engine::class.simpleName ?: "ktor",
+            authScheme = authSchemeName(config.auth),
+        )
     override val diagnostics: ConnectionDiagnostics get() = currentDiagnostics
 
     override fun recordObservedApiVersion(version: String) {

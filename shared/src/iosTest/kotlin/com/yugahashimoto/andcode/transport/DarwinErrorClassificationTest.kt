@@ -1,6 +1,7 @@
 package com.yugahashimoto.andcode.transport
 
 import io.ktor.client.engine.darwin.DarwinHttpRequestException
+import platform.Foundation.NSError
 import platform.Foundation.NSURLErrorCannotConnectToHost
 import platform.Foundation.NSURLErrorDomain
 import platform.Foundation.NSURLErrorNetworkConnectionLost
@@ -8,7 +9,6 @@ import platform.Foundation.NSURLErrorSecureConnectionFailed
 import platform.Foundation.NSURLErrorServerCertificateHasUnknownRoot
 import platform.Foundation.NSURLErrorServerCertificateUntrusted
 import platform.Foundation.NSURLErrorTimedOut
-import platform.Foundation.NSError
 import kotlin.test.Test
 import kotlin.test.assertIs
 import kotlin.test.assertNull
@@ -17,7 +17,8 @@ import kotlin.test.assertNull
 class DarwinErrorClassificationTest {
     @Test
     fun tlsFailureCodesClassifyAsTls() {
-        listOf(NSURLErrorSecureConnectionFailed, NSURLErrorServerCertificateUntrusted, NSURLErrorServerCertificateHasUnknownRoot).forEach { code ->
+        listOf(NSURLErrorSecureConnectionFailed, NSURLErrorServerCertificateUntrusted, NSURLErrorServerCertificateHasUnknownRoot).forEach {
+                code ->
             val classified = classifyPlatformError(darwinError(code), "global/event")
             assertIs<TransportError.Tls>(classified, "code $code")
         }

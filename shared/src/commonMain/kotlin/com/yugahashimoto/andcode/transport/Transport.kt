@@ -28,7 +28,11 @@ sealed class TransportError(
 
     class RateLimited(operation: String, retryAfterMillis: Long?) : TransportError("Request rate limited", 429, operation, retryAfterMillis)
 
-    class Server(operation: String, statusCode: Int, message: String = "OpenCode server error") : TransportError(message, statusCode, operation)
+    class Server(operation: String, statusCode: Int, message: String = "OpenCode server error") : TransportError(
+        message,
+        statusCode,
+        operation,
+    )
 
     class Http(operation: String, statusCode: Int, message: String = "OpenCode HTTP error") : TransportError(message, statusCode, operation)
 
@@ -46,7 +50,10 @@ sealed class TransportError(
 
     class Tls(operation: String) : TransportError("TLS verification failed", operation = operation)
 
-    class EndpointRejected(operation: String) : TransportError("Endpoint is not a valid HTTPS or trusted-LAN HTTP URL", operation = operation)
+    class EndpointRejected(operation: String) : TransportError(
+        "Endpoint is not a valid HTTPS or trusted-LAN HTTP URL",
+        operation = operation,
+    )
 
     class Unknown(operation: String) : TransportError("Transport request failed", operation = operation)
 

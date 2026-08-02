@@ -382,8 +382,7 @@ class SseReconnectTest {
             override fun nowEpochMillis(): Long = now
         }
 
-    private fun io.ktor.client.engine.mock.MockRequestHandleScope.sseResponse(body: String) =
-        respond(body, HttpStatusCode.OK, SSE_HEADERS)
+    private fun io.ktor.client.engine.mock.MockRequestHandleScope.sseResponse(body: String) = respond(body, HttpStatusCode.OK, SSE_HEADERS)
 
     /** A success response whose body stays open after [body], like a live SSE connection. */
     private suspend fun io.ktor.client.engine.mock.MockRequestHandleScope.sseOpen(body: String) =

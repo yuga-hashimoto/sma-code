@@ -1,10 +1,10 @@
 package com.yugahashimoto.andcode.core.api
 
 import com.yugahashimoto.andcode.data.connection.ConnectionProfile
+import com.yugahashimoto.andcode.transport.AuthMaterial
 import com.yugahashimoto.andcode.transport.KtorOpenCodeTransport
 import com.yugahashimoto.andcode.transport.TransportConfig
 import com.yugahashimoto.andcode.transport.TransportError
-import com.yugahashimoto.andcode.transport.AuthMaterial
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders

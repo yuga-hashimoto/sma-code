@@ -70,32 +70,34 @@ data: {"type":"session.idle","properties":{"sessionID":"ses_1"}}
 """
 
     /** Deterministic generator matching `sse-high-volume.sse` (2,000 events on disk). */
-    fun highVolumeSse(count: Int): String = buildString {
-        repeat(count) { index ->
-            append("data: {\"type\":\"session.idle\",\"properties\":{\"sessionID\":\"evt-")
-            append(index)
-            append("\"}}\n\n")
+    fun highVolumeSse(count: Int): String =
+        buildString {
+            repeat(count) { index ->
+                append("data: {\"type\":\"session.idle\",\"properties\":{\"sessionID\":\"evt-")
+                append(index)
+                append("\"}}\n\n")
+            }
         }
-    }
 
-    val FIXTURE_NAMES: List<String> = listOf(
-        "health.json",
-        "sessions.json",
-        "session.json",
-        "sse-permission.sse",
-        "sse-question.sse",
-        "sse-tool.sse",
-        "sse-idle.sse",
-        "sse-error.sse",
-        "sse-abort.sse",
-        "sse-disconnect-first.sse",
-        "error-400.json",
-        "error-401.json",
-        "error-403.json",
-        "error-404.json",
-        "error-409.json",
-        "error-429.json",
-        "error-500.json",
-        "sse-high-volume.sse",
-    )
+    val FIXTURE_NAMES: List<String> =
+        listOf(
+            "health.json",
+            "sessions.json",
+            "session.json",
+            "sse-permission.sse",
+            "sse-question.sse",
+            "sse-tool.sse",
+            "sse-idle.sse",
+            "sse-error.sse",
+            "sse-abort.sse",
+            "sse-disconnect-first.sse",
+            "error-400.json",
+            "error-401.json",
+            "error-403.json",
+            "error-404.json",
+            "error-409.json",
+            "error-429.json",
+            "error-500.json",
+            "sse-high-volume.sse",
+        )
 }
