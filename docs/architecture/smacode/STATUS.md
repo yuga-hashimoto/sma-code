@@ -36,7 +36,8 @@
 - PR #10: `https://github.com/yuga-hashimoto/sma-code/pull/10`
   - title: `refactor: move shared API models, events and stream parsers to commonMain`
   - issue: closes #3
-  - state: open, mergeable and clean before this status-only update
+ - state: merged
+ - merge commit: `7bd2a3b`
   - independent final review: Critical 0, Important 0
 - PR #11: `https://github.com/yuga-hashimoto/sma-code/pull/11`
  - title: `refactor: introduce AgentBackend and runtime host adapters`
