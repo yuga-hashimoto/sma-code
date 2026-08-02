@@ -1,5 +1,7 @@
 package com.yugahashimoto.andcode.runtime.local
 
+import com.yugahashimoto.andcode.core.api.Clock
+import com.yugahashimoto.andcode.core.api.IdGenerator
 import com.yugahashimoto.andcode.core.api.OpenCodeEvent
 import com.yugahashimoto.andcode.core.api.OpenCodeMessage
 import com.yugahashimoto.andcode.core.api.OpenCodeMessageInfo
@@ -14,7 +16,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import java.util.UUID
 
 /**
  * Translates one line of Claude Code's `--output-format stream-json` into app events.
@@ -26,6 +27,8 @@ import java.util.UUID
 class ClaudeStreamJsonParser(
     private val sessionId: String,
     private val json: Json,
+    private val clock: Clock,
+    private val idGenerator: IdGenerator,
 ) {
     /** What the runtime should do with a parsed line, beyond emitting [events]. */
     data class Parsed(
@@ -107,7 +110,7 @@ class ClaudeStreamJsonParser(
 
     private fun parsePartialDelta(root: JsonObject): Parsed {
         val event = root["event"]?.jsonObject ?: return Parsed()
-        val delta = event["delta"]?.jsonObject ?: return Parsed()
+        val delta = event["delta"] as? JsonObject ?: return Parsed()
         val text = delta.string("text") ?: delta.string("thinking") ?: return Parsed()
         val messageId = currentMessageId ?: newMessageId().also { currentMessageId = it }
         val field = if (delta.string("type") == "thinking_delta") "reasoning" else "text"
@@ -142,7 +145,7 @@ class ClaudeStreamJsonParser(
         block: JsonObject,
     ): OpenCodePart? {
         val blockType = block.string("type") ?: return null
-        val partId = block.string("id") ?: "$messageId-${block.string("tool_use_id") ?: UUID.randomUUID()}"
+        val partId = block.string("id") ?: "$messageId-${block.string("tool_use_id") ?: idGenerator.newId()}"
         return when (blockType) {
             "text" ->
                 OpenCodePart(partId, sessionId, messageId, "text", text = block.string("text").orEmpty())
@@ -198,10 +201,10 @@ class ClaudeStreamJsonParser(
         }
     }
 
-    private fun newMessageId(): String = "claude-${UUID.randomUUID()}"
+    private fun newMessageId(): String = "claude-${idGenerator.newId()}"
 
     private fun now(): OpenCodeTime {
-        val timestamp = System.currentTimeMillis()
+        val timestamp = clock.nowEpochMillis()
         return OpenCodeTime(timestamp, timestamp)
     }
 

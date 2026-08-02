@@ -782,11 +782,14 @@ private fun ChangeCard(
                 }
             }
         }
-        if (expanded && !change.patch.isNullOrBlank()) {
-            Spacer(Modifier.height(12.dp))
-            when (diffViewMode) {
-                DiffViewMode.UNIFIED -> UnifiedDiffView(change.patch)
-                DiffViewMode.SPLIT -> SplitDiffView(change.patch)
+        if (expanded) {
+            val patch = change.patch
+            if (!patch.isNullOrBlank()) {
+                Spacer(Modifier.height(12.dp))
+                when (diffViewMode) {
+                    DiffViewMode.UNIFIED -> UnifiedDiffView(patch)
+                    DiffViewMode.SPLIT -> SplitDiffView(patch)
+                }
             }
         }
     }
