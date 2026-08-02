@@ -27,7 +27,10 @@ class KtorOpenCodeApiClient private constructor(private val api: SharedOpenCodeA
          * rules inside the transport, and an endpoint those rules reject surfaces as a typed
          * failed request rather than an exception escaping into a UI callback.
          */
-        fun from(profile: ConnectionProfile): KtorOpenCodeApiClient {
+        fun from(
+            profile: ConnectionProfile,
+            apiFactory: (TransportConfig) -> SharedOpenCodeApi = ::platformSharedOpenCodeApi,
+        ): KtorOpenCodeApiClient {
             val config =
                 TransportConfig(
                     baseUrl = profile.baseUrl,
@@ -37,7 +40,7 @@ class KtorOpenCodeApiClient private constructor(private val api: SharedOpenCodeA
                             it.isNotBlank()
                         }?.let { AuthMaterial.Basic(profile.username.ifBlank { "opencode" }, it) } ?: AuthMaterial.None,
                 )
-            return KtorOpenCodeApiClient(platformSharedOpenCodeApi(config))
+            return KtorOpenCodeApiClient(apiFactory(config))
         }
     }
 }

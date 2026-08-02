@@ -1,0 +1,4 @@
+data: {"type":"message.part.updated","properties":{"part":{"id":"part_1","sessionID":"ses_1","messageID":"msg_1","type":"tool","tool":"bash","callID":"call_1","state":{"status":"running","title":"ls -la"}}}}
+
+data: {"type":"message.part.updated","properties":{"part":{"id":"part_1","sessionID":"ses_1","messageID":"msg_1","type":"tool","tool":"bash","callID":"call_1","state":{"status":"completed","title":"ls -la","output":"src"}}}}
+

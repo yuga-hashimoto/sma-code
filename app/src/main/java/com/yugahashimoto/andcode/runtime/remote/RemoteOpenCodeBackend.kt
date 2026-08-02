@@ -1,5 +1,6 @@
 package com.yugahashimoto.andcode.runtime.remote
 
+import com.yugahashimoto.andcode.BuildConfig
 import com.yugahashimoto.andcode.core.api.ConfiguredProvider
 import com.yugahashimoto.andcode.core.api.KtorOpenCodeApiClient
 import com.yugahashimoto.andcode.core.api.McpAuthRemoval
@@ -42,7 +43,7 @@ class RemoteOpenCodeBackend(
     private val ktorClient: KtorOpenCodeApiClient? = null,
 ) : OpenCodeBackend {
     private val firstSliceClient: KtorOpenCodeApiClient? by lazy {
-        ktorClient ?: if (OpenCodeTransportFeature.mode == OpenCodeTransportFeature.Mode.KTOR) {
+        ktorClient ?: if (OpenCodeTransportFeature.resolveMode(profile.id, BuildConfig.DEBUG) == OpenCodeTransportFeature.Mode.KTOR) {
             KtorOpenCodeApiClient.from(profile)
         } else {
             null

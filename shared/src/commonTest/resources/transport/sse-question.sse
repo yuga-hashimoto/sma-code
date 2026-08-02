@@ -1,0 +1,2 @@
+data: {"directory":"/workspace/repo","payload":{"type":"question.asked","properties":{"id":"q_1","sessionID":"ses_1","questions":[{"question":"Pick a target","header":"Target","options":[{"label":"iOS","description":"Apple platforms"},{"label":"Android"}],"multiple":false,"custom":false}]}}}
+

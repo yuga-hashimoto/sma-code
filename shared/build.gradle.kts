@@ -71,6 +71,12 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
+    // The transport contract fixtures live in commonTest resources so every target sees the same
+    // files; Android unit tests need them on the JVM classpath explicitly.
+    sourceSets {
+        getByName("test").resources.srcDir("src/commonTest/resources")
+    }
 }
 
 compose.resources {

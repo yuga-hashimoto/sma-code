@@ -1,0 +1,2 @@
+data: {"type":"session.error","properties":{"sessionID":"ses_1","error":{"name":"ProviderAuthError","data":{"message":"provider key expired"}}}}
+
