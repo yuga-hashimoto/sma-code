@@ -105,3 +105,13 @@ interface SseTransport {
 
     val diagnostics: ConnectionDiagnostics
 }
+
+/**
+ * Receives the server API/version signal observed by health checks. Recording is informational:
+ * unknown version formats are retained as strings and newer servers are never rejected by
+ * default; a later slice may gate known-incompatible endpoint behavior with an explicit
+ * diagnostic.
+ */
+fun interface ApiVersionSink {
+    fun recordObservedApiVersion(version: String)
+}

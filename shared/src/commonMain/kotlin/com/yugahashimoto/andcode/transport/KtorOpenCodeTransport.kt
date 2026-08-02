@@ -37,7 +37,7 @@ class KtorOpenCodeTransport(
     private val client: HttpClient = HttpClient(engine),
     private val delayMillis: suspend (Long) -> Unit = { delay(it) },
     private val clock: Clock = ZeroEpochClock,
-) : RestTransport, SseTransport {
+) : RestTransport, SseTransport, ApiVersionSink {
     private val endpoint: String? = config.normalizedEndpoint.getOrNull()?.let { it.trimEnd('/') + "/" }
     private val diagnosticsBase: String = endpoint ?: config.baseUrl
 
@@ -49,6 +49,10 @@ class KtorOpenCodeTransport(
         authScheme = authSchemeName(config.auth),
     )
     override val diagnostics: ConnectionDiagnostics get() = currentDiagnostics
+
+    override fun recordObservedApiVersion(version: String) {
+        currentDiagnostics = currentDiagnostics.copy(apiVersion = version)
+    }
 
     override suspend fun get(
         path: String,

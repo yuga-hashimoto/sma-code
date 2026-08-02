@@ -1,8 +1,10 @@
 package com.yugahashimoto.andcode.core.api
 
+import com.yugahashimoto.andcode.transport.ApiVersionSink
 import com.yugahashimoto.andcode.transport.RestTransport
 import com.yugahashimoto.andcode.transport.SseTransport
 import com.yugahashimoto.andcode.transport.TransportError
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
@@ -19,8 +21,15 @@ class SharedOpenCodeApi(
             encodeDefaults = true
         },
     private val eventParser: OpenCodeEventParser = OpenCodeEventParser(json),
+    private val versionSink: ApiVersionSink? = transport as? ApiVersionSink,
 ) {
-    suspend fun health(): OpenCodeHealth = decode(transport.get("global/health"))
+    suspend fun health(): OpenCodeHealth {
+        val health = decode<OpenCodeHealth>(transport.get("global/health"))
+        // The server version is the API/version signal; retain it (as a string, whatever its
+        // format) in transport diagnostics instead of discarding it.
+        health.version.takeIf { it.isNotBlank() }?.let { versionSink?.recordObservedApiVersion(it) }
+        return health
+    }
 
     suspend fun sessions(directory: String? = null): List<OpenCodeSession> = decode(transport.get("session", query(directory)))
 
@@ -44,6 +53,8 @@ class SharedOpenCodeApi(
         if (response.body.isBlank()) throw TransportError.Parse("response", "empty body")
         return try {
             json.decodeFromString<T>(response.body)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
         } catch (
             error: Throwable,
         ) {
