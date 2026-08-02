@@ -16,7 +16,7 @@
 
 - Issue #2, the KMP foundation, is complete.
 - PR #9 (`feat: establish SmaCode KMP foundation`) is merged.
-- Issue #3 is the current shared API models migration. Its implementation is complete on this branch; its PR and Issue #3 CI run have not been created yet.
+- Issue #3 is the current shared API models migration. Its implementation, final review and initial PR #10 CI are complete; merge is pending the docs-only CI rerun.
 - Latest implementation commit: `2e04c72` (`fix: make common test names Kotlin Native compatible`).
 - Branch base: merged PR #9 commit `60cdaba` (`Merge pull request #9 from yuga-hashimoto/feat/smacode-kmp-foundation`).
 
@@ -30,6 +30,11 @@
   - issue: closes #2
   - state: merged
   - merge commit: `60cdaba`
+- PR #10: `https://github.com/yuga-hashimoto/sma-code/pull/10`
+  - title: `refactor: move shared API models, events and stream parsers to commonMain`
+  - issue: closes #3
+  - state: open, mergeable and clean before this status-only update
+  - independent final review: Critical 0, Important 0
 
 ## Repository and KMP foundation
 
@@ -97,8 +102,15 @@ The 79 `shared` JVM `commonTest` tests cover valid, malformed, partial and unkno
 
 ## CI verification
 
-- The prior PR #9 GitHub-hosted macOS run passed its Kotlin/Native Simulator test.
-- Issue #3 CI has not run yet. Issue #3 Kotlin/Native tests are therefore not claimed as passed in CI.
+- PR #10 Android CI run `30751265887` passed static analysis, lint, and test-and-build.
+- PR #10 commitlint run `30751265906` passed.
+- PR #10 iOS and KMP CI run `30751265930` passed in 10m10s:
+  - shared Android/JVM tests passed;
+  - all three Apple framework links passed;
+  - Xcode project regeneration and property-list validation passed;
+  - unsigned iOS Simulator app build passed;
+  - Kotlin/Native Simulator tests executed and passed on the GitHub-hosted temporary Simulator.
+- The docs-only status update still requires its CI rerun before merge.
 
 ## Unverified runtime and device behavior
 
@@ -113,7 +125,7 @@ The 79 `shared` JVM `commonTest` tests cover valid, malformed, partial and unkno
 
 ## Verification still required
 
-- Push the Issue #3 branch, create its PR, inspect CI, self-review, and merge it.
+- Confirm the docs-only PR #10 CI rerun remains green and merge PR #10.
 - Android physical smoke and regression testing.
 - iOS app launch and interaction on a usable Simulator.
 - iOS physical-device build, signing and launch.
@@ -125,7 +137,7 @@ The 79 `shared` JVM `commonTest` tests cover valid, malformed, partial and unkno
 
 ## Next exact task
 
-Push/create/review/merge the Issue #3 PR, then create fresh `refactor/smacode-agent-backend` for Issue #4.
+Confirm the docs-only PR #10 CI rerun, merge PR #10, update `origin/main`, then create fresh `refactor/smacode-agent-backend` for Issue #4.
 
 ## VM PoC verification
 
