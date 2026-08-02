@@ -14,11 +14,14 @@
 
 ## Latest commit
 
-Latest local bootstrap commit: `a37c8bd` (`chore: introduce SmaCode repository branding`). The inherited base remains `b7d01045cf01dc9c4d1854eaaf48b4f049d97996`.
+Latest implementation commit: `a37c8bd5988b2f7b41a1195a245b9c9bcd1b56c6` (`chore: introduce SmaCode repository branding`). Latest pushed status commit before this final metadata update: `1b3fee55a58119d4622d0301a3fe1018c77f3189`. The inherited base remains `b7d01045cf01dc9c4d1854eaaf48b4f049d97996`.
 
 ## Open pull requests
 
-None at this pre-push snapshot. The bootstrap pull request will be recorded here immediately after creation.
+- PR #1: `https://github.com/yuga-hashimoto/sma-code/pull/1`
+- Title: `chore: bootstrap SmaCode repository and cross-platform migration baseline`
+- State at this snapshot: open, mergeable, all reported checks passing
+- Self-review: completed; no outstanding code or documentation blocker found
 
 ## Completed
 
@@ -41,15 +44,17 @@ None at this pre-push snapshot. The bootstrap pull request will be recorded here
 - 570 JVM unit tests across 88 suites passed with 0 failures, 0 errors and 0 skipped;
 - Android debug assemble, unsigned release assemble, lint, detekt and Spotless passed;
 - GitHub Actions YAML and updated Python scripts parsed/compiled successfully;
-- no secret pattern, forbidden SmaCode spelling, unresolved architecture placeholder or broken checked relative link found.
+- no secret pattern, forbidden SmaCode spelling, unresolved architecture placeholder or broken checked relative link found;
+- PR #1 created and reviewed;
+- GitHub-hosted checks passed: commitlint, translation check, static analysis, Android test/build and Android lint;
+- next-phase issues created: #2 KMP foundation, #3 shared models/parsers, #4 runtime API adapters, #5 Ktor transport, #6 SQLDelight migration, #7 iOS Remote MVP and #8 isolated iOS VM PoC.
 
 ## In progress
 
-- push the two verified bootstrap commits on `chore/bootstrap-smacode-repository`;
-- create and self-review the first pull request;
-- inspect and repair pull-request CI if necessary;
-- create scoped next-phase issues;
-- replace this pre-push snapshot with exact commit, pull request, CI and issue references.
+- commit and push this final PR/CI/Issue metadata update;
+- re-check the resulting PR CI run;
+- merge PR #1 after the final checks remain green;
+- create `feat/smacode-kmp-foundation` from a fresh `origin/main` worktree.
 
 ## Blocked
 
@@ -63,7 +68,7 @@ None at this pre-push snapshot. The bootstrap pull request will be recorded here
 
 ## Next exact task
 
-Commit the verified bootstrap changes, push the branch, create the bootstrap pull request, review every CI job, repair real failures without disabling tests, create the next-phase issues and update this file with exact references. After the bootstrap pull request is integrated, create `feat/smacode-kmp-foundation` from a fresh `origin/main`.
+Push this final status update, verify the resulting PR checks, merge PR #1 if they remain green, then create `feat/smacode-kmp-foundation` from a fresh `origin/main` using `scripts/new-worktree.sh` and implement Issue #2 without moving production features yet.
 
 ## Android verification
 
@@ -96,7 +101,6 @@ Not performed. Status: `UNVERIFIED`.
 
 ## Verification still required
 
-- pull-request CI on GitHub-hosted runners;
 - Android physical smoke and regression suite;
 - KMP shared-module and iOS simulator foundation;
 - iOS Remote contract, simulator and physical-device tests;
