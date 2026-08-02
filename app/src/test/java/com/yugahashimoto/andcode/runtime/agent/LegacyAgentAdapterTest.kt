@@ -84,6 +84,11 @@ class LegacyAgentAdapterTest {
             }
             target.connectError = IllegalStateException("offline")
             assertEquals("offline", host.health().exceptionOrNull()?.message)
+            target.connectError = null
+            target.state.value = RuntimeState.Connected("stable")
+            assertEquals(HostState.Connected("stable"), host.health().getOrThrow().state)
+            assertEquals(HostState.Connected("stable"), mapRuntimeState(target.state.value))
+            assertTrue(host.capabilities.forcesQueue)
         }
 
     @Test
@@ -107,9 +112,13 @@ class LegacyAgentAdapterTest {
     @Test
     fun `workspace adapter maps local and remote PRoot locations and rejects other runtimes`() =
         runTest {
+            val openCode = LegacyWorkspaceAccessAdapter(FakeTarget(type = RuntimeType.LOCAL, agent = LocalAgent.OPEN_CODE))
             val local = LegacyWorkspaceAccessAdapter(FakeTarget(type = RuntimeType.LOCAL, agent = LocalAgent.CLAUDE_CODE))
+            val antigravity = LegacyWorkspaceAccessAdapter(FakeTarget(type = RuntimeType.LOCAL, agent = LocalAgent.ANTIGRAVITY))
             val remote = LegacyWorkspaceAccessAdapter(FakeTarget(id = "remote", type = RuntimeType.REMOTE, agent = null))
+            assertTrue(openCode.listWorkspaces("local").single().location is WorkspaceLocation.AndroidProot)
             assertTrue(local.listWorkspaces("local").single().location is WorkspaceLocation.AndroidProot)
+            assertTrue(antigravity.listWorkspaces("local").single().location is WorkspaceLocation.AndroidProot)
             assertTrue(remote.listWorkspaces("remote").single().location is WorkspaceLocation.Remote)
             val workspace = local.listWorkspaces("local").single()
             assertEquals(workspace, local.resolve(workspace))
