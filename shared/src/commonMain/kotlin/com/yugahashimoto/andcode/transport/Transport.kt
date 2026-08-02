@@ -38,11 +38,34 @@ sealed class TransportError(
 
     class ConnectionRefused(operation: String) : TransportError("Connection refused", operation = operation)
 
+    /** The server closed a previously healthy event stream; retryable and distinct from a refused connection. */
+    class StreamClosed(operation: String) : TransportError("Event stream closed", operation = operation)
+
+    /** Generic network I/O failure (reset, dropped connection); retryable like legacy for SSE. */
+    class Network(operation: String) : TransportError("Network failure", operation = operation)
+
     class Tls(operation: String) : TransportError("TLS verification failed", operation = operation)
 
     class EndpointRejected(operation: String) : TransportError("Endpoint is not a valid HTTPS or trusted-LAN HTTP URL", operation = operation)
 
     class Unknown(operation: String) : TransportError("Transport request failed", operation = operation)
+
+    /** Stable diagnostics category, never including credentials or raw bodies. */
+    val category: String
+        get() = this::class.simpleName.orEmpty()
+
+    /**
+     * Whether an SSE stream may reconnect after this error. Matching legacy, every non-HTTP
+     * network cause is retryable (bounded by [RetryPolicy.maxAttempts]); auth, TLS, parse and
+     * endpoint failures stop the stream, and 4xx errors stop it except the global-event fallback
+     * codes handled by the stream itself.
+     */
+    val retryableForSse: Boolean
+        get() =
+            when (this) {
+                is StreamClosed, is ConnectionRefused, is Timeout, is Network, is Server, is RateLimited, is Unknown -> true
+                is BadRequest, is Unauthorized, is Forbidden, is NotFound, is Conflict, is Http, is Parse, is Tls, is EndpointRejected -> false
+            }
 }
 
 data class ConnectionDiagnostics(
@@ -58,6 +81,9 @@ data class ConnectionDiagnostics(
     val lastErrorStatus: Int? = null,
     val reconnectCount: Int = 0,
     val retryAtEpochMillis: Long? = null,
+    val lastConnectedEpochMillis: Long? = null,
+    val lastEventEpochMillis: Long? = null,
+    val terminationReason: String? = null,
     val lifecycleState: String = "foreground",
 )
 

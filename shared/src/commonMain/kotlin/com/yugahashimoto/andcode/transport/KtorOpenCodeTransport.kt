@@ -1,10 +1,12 @@
 package com.yugahashimoto.andcode.transport
 
+import com.yugahashimoto.andcode.core.api.Clock
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeoutConfig
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.header
+import io.ktor.client.request.prepareGet
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsChannel
@@ -17,10 +19,11 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readUTF8Line
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
-import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.isActive
 import kotlin.concurrent.Volatile
 
@@ -29,10 +32,18 @@ class KtorOpenCodeTransport(
     private val config: TransportConfig,
     private val client: HttpClient = HttpClient(engine),
     private val delayMillis: suspend (Long) -> Unit = { delay(it) },
+    private val clock: Clock = ZeroEpochClock,
 ) : RestTransport, SseTransport {
     private val endpoint: String? = config.normalizedEndpoint.getOrNull()?.let { it.trimEnd('/') + "/" }
+    private val diagnosticsBase: String = endpoint ?: config.baseUrl
 
-    @Volatile private var currentDiagnostics = diagnostics("idle", null, null)
+    @Volatile private var currentDiagnostics = ConnectionDiagnostics(
+        host = hostOf(diagnosticsBase),
+        port = portOf(diagnosticsBase),
+        scheme = diagnosticsBase.substringBefore("://"),
+        engine = client.engine::class.simpleName ?: "ktor",
+        authScheme = authSchemeName(config.auth),
+    )
     override val diagnostics: ConnectionDiagnostics get() = currentDiagnostics
 
     override suspend fun get(
@@ -52,8 +63,7 @@ class KtorOpenCodeTransport(
         body: String?,
         query: List<Pair<String, String>>,
     ): TransportResponse {
-        val base = endpoint ?: throw TransportError.EndpointRejected(path)
-        val operation = path.substringBefore('/')
+        val base = endpoint ?: throw recordError(TransportError.EndpointRejected(path))
         try {
             val response =
                 client.request(url(base, path, query)) {
@@ -66,7 +76,9 @@ class KtorOpenCodeTransport(
                     }
                 }
             val text = response.bodyAsText()
-            if (!response.status.isSuccess()) throw mapStatus(response.status.value, operation, response.headers["Retry-After"], text)
+            if (!response.status.isSuccess()) {
+                throw recordError(mapStatus(response.status.value, path, response.headers[HttpHeaders.RetryAfter], text))
+            }
             return TransportResponse(
                 response.status.value,
                 text,
@@ -77,80 +89,144 @@ class KtorOpenCodeTransport(
         } catch (error: TransportError) {
             throw error
         } catch (error: Throwable) {
-            throw normalize(operation, error)
+            throw recordError(normalize(path, error))
         }
     }
 
     override fun stream(path: String): Flow<SseEvent> =
-        channelFlow {
-            val base = endpoint ?: throw TransportError.EndpointRejected(path)
+        flow {
+            val base = endpoint ?: throw recordError(TransportError.EndpointRejected(path))
             var selectedPath = path
             var attempt = 0
             var reconnects = 0
-            while (isActive) {
-                currentDiagnostics = diagnostics("connecting", selectedPath, null, reconnects)
+            var fellBack = false
+            var lastConnected: Long? = null
+
+            fun publish(
+                state: String,
+                status: Int? = null,
+                retryAt: Long? = null,
+                lastEvent: Long? = null,
+                termination: String? = null,
+            ) {
+                currentDiagnostics =
+                    currentDiagnostics.copy(
+                        streamState = state,
+                        streamPath = selectedPath,
+                        lastErrorStatus = status ?: currentDiagnostics.lastErrorStatus,
+                        reconnectCount = reconnects,
+                        retryAtEpochMillis = retryAt,
+                        lastConnectedEpochMillis = lastConnected,
+                        lastEventEpochMillis = lastEvent ?: currentDiagnostics.lastEventEpochMillis,
+                        terminationReason = termination,
+                    )
+            }
+
+            suspend fun deliver(data: String) {
+                emit(SseEvent(data))
+                // The attempt budget resets only once an event actually reached the collector; a
+                // server that opens and immediately closes must not reconnect forever on
+                // backoff(0).
+                attempt = 0
+                publish("open", lastEvent = clock.nowEpochMillis())
+            }
+
+            while (true) {
+                publish("connecting")
+                var pendingFallback: String? = null
                 try {
-                    val response =
-                        client.request(url(base, selectedPath)) {
-                            method = HttpMethod.Get
+                    // prepareGet/execute scopes the response: the call and body are released on
+                    // every path — fallback, non-2xx, EOF, error and cancellation — so no pooled
+                    // connection leaks between reconnects.
+                    client
+                        .prepareGet(url(base, selectedPath)) {
                             header(HttpHeaders.Accept, "text/event-stream")
                             header(HttpHeaders.CacheControl, "no-cache")
                             // The event stream must never be killed by the finite REST timeouts:
                             // legacy uses readTimeout(0) for SSE. Disable both the overall request
-                            // timeout and the socket idle timeout for this request only, leaving the
-                            // REST request/socket timeouts on the shared client untouched.
+                            // timeout and the socket idle timeout for this request only.
                             timeout {
                                 requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
                                 socketTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
                             }
                             authHeaders()
-                        }
-                    if (!response.status.isSuccess()) {
-                        if (selectedPath == "global/event" && response.status.value in setOf(400, 404, 405, 501)) {
-                            selectedPath = "event"
-                            currentDiagnostics = diagnostics("fallback", selectedPath, response.status.value, reconnects)
-                            continue
-                        }
-                        throw mapStatus(response.status.value, selectedPath, response.headers["Retry-After"], "")
-                    }
-                    attempt = 0
-                    currentDiagnostics = diagnostics("open", selectedPath, null, reconnects)
-                    val channel = response.bodyAsChannel()
-                    val data = StringBuilder()
-                    while (isActive && !channel.isClosedForRead) {
-                        val line = channel.readUTF8Line() ?: break
-                        when {
-                            line.isEmpty() ->
-                                if (data.isNotEmpty()) {
-                                    send(SseEvent(data.toString()))
-                                    data.clear()
+                        }.execute { response ->
+                            if (!response.status.isSuccess()) {
+                                if (!fellBack && selectedPath == GLOBAL_EVENT_PATH &&
+                                    response.status.value in GLOBAL_EVENT_UNSUPPORTED_CODES
+                                ) {
+                                    fellBack = true
+                                    pendingFallback = INSTANCE_EVENT_PATH
+                                    publish("fallback", response.status.value)
+                                    return@execute
                                 }
-                            line.startsWith("data:") -> {
-                                if (data.isNotEmpty()) data.append('\n')
-                                data.append(line.removePrefix("data:").removePrefix(" "))
+                                throw mapStatus(response.status.value, selectedPath, response.headers[HttpHeaders.RetryAfter], "")
                             }
+                            lastConnected = clock.nowEpochMillis()
+                            publish("open")
+                            val channel = response.bodyAsChannel()
+                            val data = StringBuilder()
+                            while (true) {
+                                val line = channel.readUTF8Line() ?: break
+                                when {
+                                    line.isEmpty() ->
+                                        if (data.isNotEmpty()) {
+                                            deliver(data.toString())
+                                            data.clear()
+                                        }
+                                    line.startsWith("data:") -> {
+                                        if (data.isNotEmpty()) data.append('\n')
+                                        data.append(line.removePrefix("data:").removePrefix(" "))
+                                    }
+                                }
+                            }
+                            if (data.isNotEmpty()) deliver(data.toString())
                         }
+                    if (pendingFallback != null) {
+                        selectedPath = pendingFallback
+                        continue
                     }
-                    if (data.isNotEmpty()) send(SseEvent(data.toString()))
-                    if (!isActive) break
-                    throw TransportError.ConnectionRefused(selectedPath)
+                    if (!currentCoroutineContext().isActive) {
+                        publish("cancelled", termination = "cancelled")
+                        break
+                    }
+                    // Clean EOF on a healthy stream: reconnect, but categorize it distinctly from
+                    // a refused connection.
+                    throw TransportError.StreamClosed(selectedPath)
                 } catch (cancellation: CancellationException) {
+                    publish("cancelled", termination = "cancelled")
                     throw cancellation
                 } catch (error: Throwable) {
-                    val transportError = if (error is TransportError) error else normalize(selectedPath, error)
-                    val retryable =
-                        transportError is TransportError.ConnectionRefused ||
-                            transportError is TransportError.Timeout ||
-                            transportError is TransportError.Server ||
-                            transportError is TransportError.RateLimited
-                    if (!retryable) throw transportError
-                    val serverDelay = transportError.retryAfterMillis ?: backoff(attempt++)
+                    if (!currentCoroutineContext().isActive) {
+                        publish("cancelled", termination = "cancelled")
+                        throw CancellationException("Event stream collection cancelled")
+                    }
+                    val transportError = (error as? TransportError ?: normalize(selectedPath, error)).also(::recordError)
+                    if (!transportError.retryableForSse) {
+                        publish("failed", termination = "error:${transportError.category}")
+                        throw transportError
+                    }
+                    if (attempt >= config.retry.maxAttempts) {
+                        publish("failed", termination = "retry-exhausted")
+                        throw transportError
+                    }
+                    val wait = transportError.retryAfterMillis?.takeIf { it >= 0 } ?: backoff(attempt)
+                    attempt++
                     reconnects++
-                    currentDiagnostics = diagnostics("retrying", selectedPath, transportError.statusCode, reconnects)
-                    delayMillis(serverDelay)
+                    publish("retrying", retryAt = clock.nowEpochMillis() + wait)
+                    delayMillis(wait)
                 }
             }
-        }.buffer(512)
+        }.buffer(EVENT_BUFFER_CAPACITY)
+
+    private fun recordError(error: TransportError): TransportError {
+        currentDiagnostics =
+            currentDiagnostics.copy(
+                lastErrorCategory = error.category,
+                lastErrorStatus = error.statusCode,
+            )
+        return error
+    }
 
     private fun url(
         base: String,
@@ -211,7 +287,7 @@ class KtorOpenCodeTransport(
             403 -> TransportError.Forbidden(operation)
             404 -> TransportError.NotFound(operation)
             409 -> TransportError.Conflict(operation, "Conflict$suffix")
-            429 -> TransportError.RateLimited(operation, retryAfter?.toLongOrNull()?.times(1000))
+            429 -> TransportError.RateLimited(operation, RetryAfter.parseMillis(retryAfter, clock.nowEpochMillis()))
             in 500..599 -> TransportError.Server(operation, status)
             else -> TransportError.Http(operation, status)
         }
@@ -235,30 +311,35 @@ class KtorOpenCodeTransport(
     private fun backoff(attempt: Int): Long =
         (config.retry.initialDelayMillis * (1L shl attempt.coerceAtMost(5))).coerceAtMost(config.retry.maxDelayMillis)
 
-    private fun diagnostics(
-        state: String,
-        path: String?,
-        status: Int?,
-        reconnects: Int = 0,
-    ): ConnectionDiagnostics {
-        val base = endpoint ?: config.baseUrl
-        return ConnectionDiagnostics(
-            host = base.substringAfter("://").substringBefore('/').substringBefore(':'),
-            port = null,
-            scheme = base.substringBefore("://"),
-            engine = client.engine::class.simpleName ?: "ktor",
-            authScheme =
-                when (config.auth) {
-                    AuthMaterial.None -> "none"
-                    is AuthMaterial.Basic -> "basic"
-                    is AuthMaterial.Bearer -> "bearer"
-                    is AuthMaterial.ApiKey -> "api-key"
-                },
-            apiVersion = config.apiVersion.observedVersion,
-            streamPath = path,
-            streamState = state,
-            lastErrorStatus = status,
-            reconnectCount = reconnects,
-        )
+    private companion object {
+        const val GLOBAL_EVENT_PATH = "global/event"
+        const val INSTANCE_EVENT_PATH = "event"
+        const val EVENT_BUFFER_CAPACITY = 512
+        val GLOBAL_EVENT_UNSUPPORTED_CODES = setOf(400, 404, 405, 501)
+
+        fun hostOf(base: String): String = base.substringAfter("://").substringBefore('/').substringBefore(':')
+
+        fun portOf(base: String): Int? {
+            val authority = base.substringAfter("://").substringBefore('/')
+            val explicit =
+                if (authority.startsWith("[")) {
+                    authority.substringAfter("]:", "")
+                } else {
+                    authority.substringAfter(':', "")
+                }
+            return explicit.toIntOrNull()
+        }
+
+        fun authSchemeName(auth: AuthMaterial): String =
+            when (auth) {
+                AuthMaterial.None -> "none"
+                is AuthMaterial.Basic -> "basic"
+                is AuthMaterial.Bearer -> "bearer"
+                is AuthMaterial.ApiKey -> "api-key"
+            }
     }
+}
+
+internal object ZeroEpochClock : Clock {
+    override fun nowEpochMillis(): Long = 0
 }

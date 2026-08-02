@@ -1,6 +1,7 @@
 package com.yugahashimoto.andcode.transport
 
 import com.yugahashimoto.andcode.core.api.SharedOpenCodeApi
+import com.yugahashimoto.andcode.core.api.SystemEpochClock
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
@@ -37,7 +38,7 @@ private fun pinHost(config: TransportConfig): String? {
 
 actual fun platformTransport(config: TransportConfig): KtorOpenCodeTransport {
     val client = platformHttpClient(config)
-    return KtorOpenCodeTransport(client.engine, config, client)
+    return KtorOpenCodeTransport(client.engine, config, client, clock = SystemEpochClock)
 }
 
 actual fun platformSharedOpenCodeApi(config: TransportConfig): SharedOpenCodeApi = SharedOpenCodeApi(platformTransport(config))
