@@ -2,7 +2,6 @@ package com.yugahashimoto.andcode.core.api
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 class ClockAndIdGeneratorTest {
     @Test
