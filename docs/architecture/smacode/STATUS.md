@@ -16,12 +16,12 @@
 
 - Issue #2, the KMP foundation, is complete.
 - PR #9 (`feat: establish SmaCode KMP foundation`) is merged.
-- Issue #3 remains open pending its documented merge confirmation.
+- Issue #3 is complete; PR #10 is merged.
 - Issue #4 implementation and independent-review hardening are complete on this branch; no PR has been created yet, per the execution request.
 - Issue #4 title: `SmaCode Issue #4: Agent Backend and Runtime Host Adapters`.
-- Issue #4 merge state: not merged; implementation commits are `106840e`, `2537fd6`, and `ca7efc3`.
-- Latest implementation commit: `ca7efc3` (`style: format agent backend adapters`).
-- Branch base: merged PR #9 commit `60cdaba` (`Merge pull request #9 from yuga-hashimoto/feat/smacode-kmp-foundation`).
+- Issue #4 merge state: not merged; implementation and hardening commits are `106840e`, `2537fd6`, `ca7efc3`, `29fb7da`, `e9e8fd9`, `4de7317`, and `9f57a77`.
+- Latest implementation commit: `9f57a77` (`test: cover all legacy workspace locations`).
+- Branch base: merged PR #10 commit `7bd2a3b`.
 
 ## Pull requests
 
