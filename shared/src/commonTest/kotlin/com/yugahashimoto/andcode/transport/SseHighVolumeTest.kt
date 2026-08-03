@@ -13,7 +13,6 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 class SseHighVolumeTest {
     @Test
@@ -60,7 +59,7 @@ class SseHighVolumeTest {
 
             assertEquals(volume, collected.size)
             assertEquals(volume, collected.map { (it as OpenCodeEvent.SessionIdle).sessionId }.distinct().size)
-            assertTrue(transport.diagnostics.lastEventEpochMillis != null || transport.diagnostics.streamState != "idle")
+            assertEquals(0L, transport.diagnostics.lastEventEpochMillis)
         }
 
     private suspend fun collect(

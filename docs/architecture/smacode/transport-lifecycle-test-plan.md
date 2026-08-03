@@ -31,8 +31,11 @@ exceptions. Secret persistence remains in the existing app profile store for thi
 
 ## Platform security behavior (Android vs iOS)
 
-- **Android (OkHttp engine):** connect/read/write timeouts follow the legacy 15s/120s/30s policy
-  for REST; the SSE request disables its own request and socket timeouts, matching legacy
+- **Android (OkHttp engine):** REST keeps the exact legacy OkHttp policy — 15s connect, 120s
+  read, 30s write and no overall call timeout. Read/write are set on the engine builder because
+  Ktor maps a plugin socket timeout to both OkHttp timeouts, and a plugin request timeout would
+  add an overall cap the legacy client never had; the SSE request disables its own request and
+  socket timeouts, which OkHttp applies as `readTimeout(0)`/`writeTimeout(0)`, matching legacy
   `readTimeout(0)`. An optional per-profile SHA-256 pin is installed with OkHttp's
   `CertificatePinner` for HTTPS endpoints only (`shared/src/androidMain/.../PlatformHttpClient.android.kt`,
   construction covered by `AndroidCertificatePinTest`). Cleartext HTTP is accepted only for the
@@ -48,8 +51,10 @@ exceptions. Secret persistence remains in the existing app profile store for thi
   Ktor Darwin engine's challenge-handler pinning path is not wired), so the Android per-profile
   `pinSha256` has no iOS equivalent in this slice; a profile's pin is silently ignored on iOS and
   HTTPS trust relies on the system root store.
-- **Timeouts on iOS:** REST uses the same client-level timeout policy; the SSE request overrides
-  its request/socket timeouts to infinite, which Darwin maps to an unbounded
+- **Timeouts on iOS:** REST uses client-level connect (15s) plus request and socket timeouts at
+  the read value (120s), so unlike Android REST it carries an overall request cap; aligning the
+  Darwin engine with the exact legacy read/write split is not part of this slice. The SSE request
+  overrides its request/socket timeouts to infinite, which Darwin maps to an unbounded
   `timeoutInterval`. Suspended apps still lose sockets per iOS rules; the lifecycle owner
   reconnects on foreground exactly once (see iOS section above).
 
@@ -57,8 +62,8 @@ exceptions. Secret persistence remains in the existing app profile store for thi
 
 - Android foreground/background behavior is covered at the transport level by cancellation,
   reconnect-bound, duplicate-prevention and diagnostics tests in `shared/src/commonTest` and by
-  real-socket timeout behavior tests in `shared/src/androidUnitTest`; a fake lifecycle owner
-  driving `TestScope` remains classified as device/integration follow-up.
+  real-socket timeout behavior and REST parity tests in `shared/src/androidUnitTest`; a fake
+  lifecycle owner driving `TestScope` remains classified as device/integration follow-up.
 - iOS scene-adapter behavior is classified as unverified locally (no usable Simulator in this
   environment); the Darwin error-classification contract is covered by `shared/src/iosTest`, which
   executes on the CI Simulator.

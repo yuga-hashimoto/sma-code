@@ -28,10 +28,11 @@
   lenient `Json`.
 - Issue #5 independent-review blocking findings (C1-C4, I1-I7) are all fixed with RED/GREEN tests;
   see `## Issue #5 hardening` below.
-- Latest implementation commits: `1966290`..`c5f18a2` (Base64, no-throw endpoint normalization,
+- Latest implementation commits: `1966290`..`77669ac` (Base64, no-throw endpoint normalization,
   SSE timeout exemption, bounded/scoped reconnect, cause-chain platform classification, API
-  version + diagnostics, redaction, fixtures/parity coverage, Android pin construction, and
-  boundary-safe cancellation checks).
+  version + diagnostics, redaction, fixtures/parity coverage, Android pin construction,
+  boundary-safe cancellation checks, exact Android REST timeout parity, redacted config string
+  forms, IPv6 diagnostics, unused ktor-sse removal, and exact diagnostics assertions).
 - Branch base: merged PR #11 commit `1b537cb`.
 
 ## Pull requests
@@ -124,7 +125,7 @@ Platform implementations are present in both platform source sets:
 
 The historical baseline is 86 shared and 540 app JVM tests. Issue #5 adds the shared Ktor
 transport contract suite and app adapter/routing/parity coverage. Executed local totals on this
-branch: **202 shared** and **599 app** JVM tests, all passing (see `## Local verification`).
+branch: **211 shared** and **599 app** JVM tests, all passing (see `## Local verification`).
 
 Shared transport coverage includes: request/auth capture, Base64 credential lengths mod 3 = 0/1/2,
 HTTP status matrix (2xx/204-empty/400/401/403/404/409/429/500, unmapped status, Retry-After),
@@ -132,8 +133,9 @@ malformed-JSON and empty-body parse mapping, endpoint normalization with no cons
 SSE framing and fixtures (permission/question/tool/idle/error/abort/unknown), global-to-instance
 fallback, bounded reconnect with attempt reset only after a delivered event, cancellation
 propagation, cause-chain platform error classification, 2,000+ ordered high-volume delivery with a
-slow collector, redaction, diagnostics, API-version recording, and Android certificate-pin
-construction. App coverage includes legacy `OpenCodeUrl` parity (39 cases), adapter construction
+slow collector, redaction, redacted config string forms, diagnostics (including bracketed IPv6
+hosts), API-version recording, Android certificate-pin construction, and real-socket Android REST
+timeout parity. App coverage includes legacy `OpenCodeUrl` parity (39 cases), adapter construction
 safety, the five-method routing table with flag rollback and debug override, and MockWebServer-vs-
 MockEngine parity for the migrated slice.
 
@@ -144,8 +146,9 @@ The independent pre-PR review's blocking findings are all fixed, each with RED-t
 - C1 Base64: replaced the hand-rolled encoder with `kotlin.io.encoding.Base64`; covered for
   credential byte lengths mod 3 = 0/1/2 plus UTF-8 and blank-username fallback.
 - C2/I7 SSE timeouts: the event stream disables its own request and socket timeouts per request
-  (OkHttp maps to `readTimeout(0)`, Darwin to an unbounded interval) while REST keeps the legacy
-  15s/120s/30s policy; proven by capability tests and real-socket OkHttp behavior tests.
+  (OkHttp maps to `readTimeout(0)`/`writeTimeout(0)`, Darwin to an unbounded interval) while
+  Android REST keeps the exact legacy policy — 15s connect, 120s read, 30s write and no overall
+  call timeout; proven by capability tests and real-socket OkHttp behavior and parity tests.
 - C3 reconnect: bounded by `RetryPolicy.maxAttempts` (default 10); attempt budget resets only after
   at least one delivered event; clean EOF is `StreamClosed`, distinct from `ConnectionRefused`;
   Retry-After parses delta-seconds and RFC 1123 HTTP-date and still consumes an attempt; fallback
@@ -176,6 +179,20 @@ The independent pre-PR review's blocking findings are all fixed, each with RED-t
   Darwin no-custom-pinning limitation.
 - Dead code: removed the unused `TransportConnection` DTO and the unused ContentNegotiation
   installs/dependencies; legacy OkHttp client and dependencies are fully retained for rollback.
+- Final-review I-1: Android REST timeouts are exact legacy parity. Ktor's OkHttp engine maps a
+  plugin `socketTimeoutMillis` to both OkHttp read and write timeouts and enforces
+  `requestTimeoutMillis` as an overall cap, so read/write moved to the engine builder
+  (120s/30s) and only the connect timeout stays in the plugin. Real-socket parity tests prove
+  the finite read timeout, the independent write timeout, and the absence of an overall cap;
+  the SSE per-request infinite override stays proven by the behavior tests.
+- Final-review I-2: `AuthMaterial` variants and `TransportConfig` override `toString()` to
+  redact passwords, tokens, keys and pins, with exact-output regression tests.
+- Final-review M-1: diagnostics `hostOf` parses bracketed IPv6 hosts like `portOf`; covered by
+  an exact IPv6 diagnostics test.
+- Final-review M-2: the unused `io.ktor:ktor-sse` dependency is removed; this file no longer
+  claims the framing artifact is used.
+- Final-review M-3/M-4: the tautological and disjunctive diagnostics assertions are replaced
+  with exact field assertions.
 
 ## Local verification
 
@@ -183,7 +200,7 @@ Executed on this branch (macOS, JDK 17, Gradle 8.9):
 
 - `python3 scripts/check_shared_common_bounds.py` — passes.
 - `python3 scripts/check_agent_backend_boundaries.py` — passes.
-- `./gradlew :shared:testDebugUnitTest` — 202 tests, 0 failures, 0 errors.
+- `./gradlew :shared:testDebugUnitTest` — 211 tests, 0 failures, 0 errors.
 - `./gradlew :app:testDebugUnitTest` — 599 tests, 0 failures, 0 errors.
 - `./gradlew spotlessCheck` — passes (after `spotlessApply`).
 - `./gradlew detekt` — passes (root `:detekt` is NO-SOURCE, matching prior CI runs).

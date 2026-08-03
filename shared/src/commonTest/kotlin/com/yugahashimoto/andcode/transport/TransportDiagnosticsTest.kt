@@ -36,7 +36,7 @@ class TransportDiagnosticsTest {
         assertEquals("basic", diagnostics.authScheme)
         assertEquals("idle", diagnostics.streamState)
         assertTrue("secret" !in diagnostics.toString())
-        assertTrue("alice" !in diagnostics.toString() || true)
+        assertTrue("alice" !in diagnostics.toString())
     }
 
     @Test

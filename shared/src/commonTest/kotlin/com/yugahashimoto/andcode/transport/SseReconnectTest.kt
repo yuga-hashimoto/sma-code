@@ -16,7 +16,6 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.assertTrue
 
 class SseReconnectTest {
     @Test
@@ -362,7 +361,9 @@ class SseReconnectTest {
             runCatching { transport.stream("event").take(1).toList() }
 
             assertEquals(listOf(500L, 1_000L, 2_000L, 4_000L, 8_000L, 15_000L, 15_000L), delays)
-            assertTrue(transport.diagnostics.retryAtEpochMillis != null || transport.diagnostics.streamState == "failed")
+            assertEquals("failed", transport.diagnostics.streamState)
+            assertEquals("retry-exhausted", transport.diagnostics.terminationReason)
+            assertEquals(7, transport.diagnostics.reconnectCount)
         }
 
     private fun transport(
