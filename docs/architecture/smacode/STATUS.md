@@ -22,9 +22,10 @@
 - Issue #5 transport implementation is complete on this branch pending PR/CI. Ktor 3.0.3 shared
   transport defaults to legacy OkHttp through `OpenCodeTransportFeature`; only health, sessions,
   session lookup/create, and events are routable through Ktor, and rollback is a config flip.
-- Ktor 3.0.3 does not publish `io.ktor:ktor-client-sse`; the published `io.ktor:ktor-sse:3.0.3`
-  framing artifact is used with common response-channel decoding. Content negotiation is not
-  installed; bodies are decoded with the shared lenient `Json`.
+- Ktor 3.0.3 does not publish `io.ktor:ktor-client-sse`, and no `ktor-sse` artifact is used:
+  the transport decodes `text/event-stream` bodies manually from the response channel
+  (`readUTF8Line`). Content negotiation is not installed; bodies are decoded with the shared
+  lenient `Json`.
 - Issue #5 independent-review blocking findings (C1-C4, I1-I7) are all fixed with RED/GREEN tests;
   see `## Issue #5 hardening` below.
 - Latest implementation commits: `1966290`..`c5f18a2` (Base64, no-throw endpoint normalization,
