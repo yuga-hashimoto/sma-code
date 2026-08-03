@@ -29,6 +29,7 @@ import com.yugahashimoto.andcode.core.api.ProviderAuthAuthorization
 import com.yugahashimoto.andcode.core.api.ProviderAuthMethod
 import com.yugahashimoto.andcode.core.api.ProviderCatalog
 import com.yugahashimoto.andcode.core.api.QuestionRequest
+import com.yugahashimoto.andcode.core.api.TransportRoutingSnapshot
 import com.yugahashimoto.andcode.data.connection.ConnectionProfile
 import com.yugahashimoto.andcode.runtime.BackendKind
 import com.yugahashimoto.andcode.runtime.OpenCodeBackend
@@ -52,6 +53,10 @@ class RemoteOpenCodeBackend(
     override val id: String = profile.id
     override val displayName: String = profile.name
     override val kind: BackendKind = BackendKind.REMOTE
+
+    /** The exact Ktor routing decision for this backend's profile; immutable and secret-free. */
+    val routingSnapshot: TransportRoutingSnapshot
+        get() = OpenCodeTransportFeature.routingSnapshot(profile.id, BuildConfig.DEBUG)
 
     override suspend fun health(): OpenCodeHealth = firstSliceClient?.health() ?: client.health()
 

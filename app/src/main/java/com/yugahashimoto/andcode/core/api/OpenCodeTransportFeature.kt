@@ -1,5 +1,16 @@
 package com.yugahashimoto.andcode.core.api
 
+/**
+ * Immutable, secret-free view of the Ktor routing decision for one profile. It exposes the exact
+ * routed method table and the resolved modes without any endpoint, credential or pin material, so
+ * it can be rendered into diagnostics and logs safely.
+ */
+data class TransportRoutingSnapshot(
+    val globalMode: OpenCodeTransportFeature.Mode,
+    val profileMode: OpenCodeTransportFeature.Mode,
+    val routedOperations: Set<String>,
+)
+
 /** Rollback switch for the first Ktor slice. Legacy OkHttp is intentionally the default. */
 object OpenCodeTransportFeature {
     enum class Mode { LEGACY_OKHTTP, KTOR }
@@ -27,6 +38,20 @@ object OpenCodeTransportFeature {
         profileId: String,
         debugBuild: Boolean,
     ): Mode = if (debugBuild) debugOverrides[profileId] ?: mode else mode
+
+    /**
+     * The exact routing decision for [profileId] as an immutable snapshot: the global mode, the
+     * resolved per-profile mode and the five routable operations. Carries no secrets.
+     */
+    fun routingSnapshot(
+        profileId: String,
+        debugBuild: Boolean,
+    ): TransportRoutingSnapshot =
+        TransportRoutingSnapshot(
+            globalMode = mode,
+            profileMode = resolveMode(profileId, debugBuild),
+            routedOperations = firstSliceOperations,
+        )
 
     fun setDebugOverride(
         profileId: String,
