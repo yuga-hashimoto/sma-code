@@ -32,13 +32,20 @@
   chat error presentation classifies the sealed `TransportError` hierarchy, the five-method
   routing table is observable as an immutable secret-free snapshot, and the Ktor stack has
   explicit idempotent close ownership; see `## Issue #5 hardening` below.
-- Latest implementation commits: `1966290`..`11667c6` (Base64, no-throw endpoint normalization,
+- Issue #5 final blocking pre-push review findings are resolved with RED/GREEN tests: the iOS
+  SecureTransport TLS range is corrected to the authoritative Apple `errSSL` span
+  (-9890..-9800) and stays non-retryable, and the `RemoteOpenCodeBackend` close-versus-lazy
+  slice-client race is closed so a client can never be created after close or leak; M-1
+  (completed stream-job pruning) and M-2 (atomic close idempotency) are also fixed with tests.
+  See `## Issue #5 hardening` below.
+- Latest implementation commits: `1966290`..`19155a3` (Base64, no-throw endpoint normalization,
   SSE timeout exemption, bounded/scoped reconnect, cause-chain platform classification, API
   version + diagnostics, redaction, fixtures/parity coverage, Android pin construction,
   boundary-safe cancellation checks, exact Android REST timeout parity, redacted config string
   forms, IPv6 diagnostics, unused ktor-sse removal, exact diagnostics assertions, typed
   TransportError chat classification, immutable routing snapshot, precise boundary-guard Context
-  token, and idempotent close ownership).
+  token, idempotent close ownership, authoritative iOS errSSL TLS range, serialized backend
+  close with lazy slice realization, and stream-job pruning with atomic transport close).
 - Branch base: merged PR #11 commit `1b537cb`.
 
 ## Pull requests
@@ -131,7 +138,7 @@ Platform implementations are present in both platform source sets:
 
 The historical baseline is 86 shared and 540 app JVM tests. Issue #5 adds the shared Ktor
 transport contract suite and app adapter/routing/parity coverage. Executed local totals on this
-branch: **223 shared** and **627 app** JVM tests, all passing (see `## Local verification`).
+branch: **226 shared** and **629 app** JVM tests, all passing (see `## Local verification`).
 
 Shared transport coverage includes: request/auth capture, Base64 credential lengths mod 3 = 0/1/2,
 HTTP status matrix (2xx/204-empty/400/401/403/404/409/429/500, unmapped status, Retry-After),
@@ -141,18 +148,27 @@ fallback, bounded reconnect with attempt reset only after a delivered event, can
 propagation, cause-chain platform error classification, 2,000+ ordered high-volume delivery with a
 slow collector, redaction, redacted config string forms, diagnostics (including bracketed IPv6
 hosts), API-version recording, Android certificate-pin construction, real-socket Android REST
-timeout parity, and close ownership (`TransportCloseTest`: idempotent close, typed
+timeout parity, close ownership (`TransportCloseTest`: idempotent close, typed
 `TransportError.Closed` rejection of REST and streams with zero requests sent, no reconnect after
-close, cancellation of an in-flight collection, close diagnostics, non-retryability;
-`SharedOpenCodeApiTest`: close propagation exactly once, typed rejection of all five methods and
-event collection after close). App coverage includes legacy `OpenCodeUrl` parity (39 cases),
-adapter construction safety, the five-method routing table with flag rollback and debug override,
-the immutable secret-free routing snapshot (`TransportRoutingSnapshotTest`: default legacy, global
-Ktor, per-profile debug override ignored in release, exact five-method set, no secrets rendered),
-MockWebServer-vs-MockEngine parity for the migrated slice, typed `TransportError` chat
-classification for every user-facing category (`ChatErrorPresentationTest`), and backend close
-ownership (`RemoteOpenCodeBackendCloseTest`: self-created slice client closed, injected client and
-legacy client never closed, unrealized slice falls back to legacy, idempotent close).
+close, cancellation of an in-flight collection, close diagnostics, non-retryability, sequential
+close adds no release work after the first close, and sixteen gate-aligned racing closers release
+the engine no more than a single sequential close), completed stream-job pruning
+(`TransportStreamJobPruningTest`: three completed collections plus one active leave exactly one
+tracked job), and `SharedOpenCodeApiTest` close propagation exactly once with typed rejection of
+all five methods and event collection after close. App coverage includes legacy `OpenCodeUrl`
+parity (39 cases), adapter construction safety, the five-method routing table with flag rollback
+and debug override, the immutable secret-free routing snapshot (`TransportRoutingSnapshotTest`:
+default legacy, global Ktor, per-profile debug override ignored in release, exact five-method set,
+no secrets rendered), MockWebServer-vs-MockEngine parity for the migrated slice, typed
+`TransportError` chat classification for every user-facing category (`ChatErrorPresentationTest`),
+backend close ownership (`RemoteOpenCodeBackendCloseTest`: self-created slice client closed,
+injected client and legacy client never closed, unrealized slice falls back to legacy, idempotent
+close), and the close-versus-realization race (`RemoteOpenCodeBackendCloseRaceTest`: a latch-held
+mid-flight realization plus a barrier-aligned stress round prove close racing first realization
+never leaves a created client open nor serves Ktor after close). iOS-specific Darwin
+classification runs on the CI simulator (`DarwinErrorClassificationTest`), now including the
+authoritative SecureTransport `errSSL` span (-9890..-9800) asserted as non-retryable TLS plus
+boundary and out-of-range control codes.
 
 ## Issue #5 hardening
 
@@ -239,14 +255,42 @@ The independent pre-PR review's blocking findings are all fixed, each with RED-t
   is allowed; protection is unchanged because the `android.`/`androidx.` tokens already catch
   every Android import.
 
+The final blocking pre-push review's two blocking findings and two actionable minors are fixed,
+each with RED-then-GREEN tests:
+
+- Pre-push I-1 (iOS TLS range off by 10x): `PlatformErrors.ios.kt` carried
+  `TLS_HANDSHAKE_ERROR_RANGE = -984L..-980L`, matching no real Apple code, so raw SecureTransport
+  failures in `NSURLErrorDomain` fell through to the retryable `TransportError.Unknown` and SSE
+  would reconnect TLS handshake failures up to `maxAttempts`. Corrected to the authoritative
+  `Security/SecBase.h` span `errSSLEarlyDataRejected = -9890` through `errSSLProtocol = -9800`
+  (verified against the iPhoneOS 26.4 SDK header) and kept non-retryable. RED/GREEN via
+  `DarwinErrorClassificationTest` cases for `errSSLProtocol` (-9800), `errSSLFatalAlert` (-9802),
+  `errSSLXCertChainInvalid` (-9807), `errSSLPeerHandshakeFail` (-9824), the -9890/-9800
+  boundaries, and out-of-range controls (-9799, -9891, `NSURLErrorBadURL`); local simulator
+  execution remains environment-blocked, so these run on the CI simulator.
+- Pre-push I-2 (close-vs-lazy-slice race): a request thread could read the open flag, `close()`
+  could mark the backend closed while the lazy client was unrealized, and the request could then
+  realize a Ktor client that was never closed and kept serving after close. Check, realization,
+  ownership decision and close now happen under one lock in `RemoteOpenCodeBackend`, so close
+  awaits an in-flight realization and releases it, or the getter sees the closed flag and never
+  creates one. RED/GREEN via `RemoteOpenCodeBackendCloseRaceTest` (RED before the fix: "a leaked
+  Ktor client served a request after close expected:<0> but was:<1>").
+- Pre-push M-1 (unbounded stream-job list): completed collector jobs are pruned under the
+  registration mutex when the next stream registers. RED/GREEN via
+  `TransportStreamJobPruningTest` (RED before the fix: expected 1 tracked job, got 4).
+- Pre-push M-2 (non-atomic close): `KtorOpenCodeTransport.close()` now uses a `tryLock` guard so
+  exactly one winner performs the release, making idempotency structural rather than reliant on
+  the client's own CAS-guarded close. Covered by the sequential and gate-aligned concurrent
+  release-count cases in `TransportCloseTest`.
+
 ## Local verification
 
 Executed on this branch (macOS, JDK 17, Gradle 8.9):
 
 - `python3 scripts/check_shared_common_bounds.py` — passes.
 - `python3 scripts/check_agent_backend_boundaries.py` — passes.
-- `./gradlew :shared:testDebugUnitTest` — 223 tests, 0 failures, 0 errors.
-- `./gradlew :app:testDebugUnitTest` — 627 tests, 0 failures, 0 errors.
+- `./gradlew :shared:testDebugUnitTest` — 226 tests, 0 failures, 0 errors.
+- `./gradlew :app:testDebugUnitTest` — 629 tests, 0 failures, 0 errors.
 - `./gradlew spotlessCheck` — passes (after `spotlessApply`).
 - `./gradlew detekt` — passes (root `:detekt` is NO-SOURCE, matching prior CI runs).
 - `./gradlew :app:assembleDebug` — debug APK builds.
