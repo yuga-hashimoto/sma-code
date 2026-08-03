@@ -10,7 +10,9 @@ COMMON = ROOT / "shared" / "src" / "commonMain"
 FORBIDDEN = [
     "android.",
     "androidx.",
-    "Context",
+    # Precise token: the Android type is forbidden, while pure-common APIs that merely contain
+    # the word (kotlinx.coroutines.currentCoroutineContext) stay allowed.
+    "android.content.Context",
     "Uri",
     "java.io.File",
     "java.nio.file",
