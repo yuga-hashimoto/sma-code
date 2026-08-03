@@ -115,6 +115,39 @@ class KtorOpenCodeApiClientTest {
             assertEquals("ses_1", (events.single() as OpenCodeEvent.SessionIdle).sessionId)
         }
 
+    @Test
+    fun closeIsIdempotentAndPreventsFurtherRequestsWithTypedError() =
+        runBlocking {
+            val requests = mutableListOf<String>()
+            val client =
+                KtorOpenCodeApiClient.from(profile()) { config ->
+                    api(config, onRequest = { url, _ -> requests += url })
+                }
+            client.health()
+            assertEquals(1, requests.size)
+
+            client.close()
+            client.close()
+
+            val error = runCatching { client.health() }.exceptionOrNull()
+            assertTrue("expected Closed but was $error", error is TransportError.Closed)
+            assertEquals(1, requests.size)
+        }
+
+    @Test
+    fun eventsCollectionAfterCloseFailsTyped() =
+        runBlocking {
+            val client =
+                KtorOpenCodeApiClient.from(profile()) { config ->
+                    api(config, sseBody = SSE_IDLE)
+                }
+            client.close()
+
+            val error = runCatching { client.events().take(1).toList() }.exceptionOrNull()
+
+            assertTrue("expected Closed but was $error", error is TransportError.Closed)
+        }
+
     private fun profile(
         baseUrl: String = "https://opencode.example/",
         username: String = "opencode",

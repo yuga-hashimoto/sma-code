@@ -22,10 +22,14 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readUTF8Line
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.yield
 import kotlinx.io.IOException
 import kotlin.concurrent.Volatile
@@ -36,9 +40,18 @@ class KtorOpenCodeTransport(
     private val client: HttpClient = HttpClient(engine),
     private val delayMillis: suspend (Long) -> Unit = { delay(it) },
     private val clock: Clock = ZeroEpochClock,
-) : RestTransport, SseTransport, ApiVersionSink {
+) : RestTransport, SseTransport, ApiVersionSink, CloseableTransport {
     private val endpoint: String? = config.normalizedEndpoint.getOrNull()?.let { it.trimEnd('/') + "/" }
     private val diagnosticsBase: String = endpoint ?: config.baseUrl
+
+    @Volatile private var closed = false
+
+    @Volatile private var streamJobs: List<Job> = emptyList()
+    private val streamJobsMutex = Mutex()
+
+    /** True once [close] has released the owned client; new requests fail typed. */
+    val isClosed: Boolean
+        get() = closed
 
     @Volatile private var currentDiagnostics =
         ConnectionDiagnostics(
@@ -52,6 +65,21 @@ class KtorOpenCodeTransport(
 
     override fun recordObservedApiVersion(version: String) {
         currentDiagnostics = currentDiagnostics.copy(apiVersion = version)
+    }
+
+    /**
+     * Idempotently releases the owned [HttpClient] (and, when the client created it, the engine).
+     * New REST and stream requests fail with [TransportError.Closed] instead of touching the
+     * network, and any in-flight event collection is cancelled. The transport is unusable after
+     * close; create a new one to reconnect.
+     */
+    override fun close() {
+        if (closed) return
+        closed = true
+        client.close()
+        // Cancel active collectors: an open SSE body would otherwise keep the collector suspended
+        // on a read that no reconnect may ever resume.
+        streamJobs.forEach { it.cancel() }
     }
 
     override suspend fun get(
@@ -72,6 +100,7 @@ class KtorOpenCodeTransport(
         query: List<Pair<String, String>>,
     ): TransportResponse {
         val base = endpoint ?: throw recordError(TransportError.EndpointRejected(path))
+        if (closed) throw recordError(TransportError.Closed(path))
         try {
             val response =
                 client.request(url(base, path, query)) {
@@ -104,6 +133,12 @@ class KtorOpenCodeTransport(
     override fun stream(path: String): Flow<SseEvent> =
         flow {
             val base = endpoint ?: throw recordError(TransportError.EndpointRejected(path))
+            if (closed) throw recordError(TransportError.Closed(path))
+            // Register the collector so close() can cancel an in-flight stream; a completed job
+            // left in the list is harmless (cancel on it is a no-op) and collections are rare.
+            currentCoroutineContext()[Job]?.let { job ->
+                streamJobsMutex.withLock { streamJobs = streamJobs + job }
+            }
             var selectedPath = path
             var attempt = 0
             var reconnects = 0
@@ -140,6 +175,11 @@ class KtorOpenCodeTransport(
             }
 
             while (true) {
+                // A closed transport never connects again, not even once more.
+                if (closed) {
+                    publish("closed", termination = "closed")
+                    throw recordError(TransportError.Closed(selectedPath))
+                }
                 // Observe collector cancellation between reconnect attempts without racing the
                 // buffer-decoupled downstream.
                 yield()
@@ -201,7 +241,13 @@ class KtorOpenCodeTransport(
                     // a refused connection.
                     throw TransportError.StreamClosed(selectedPath)
                 } catch (cancellation: CancellationException) {
-                    publish("cancelled", termination = "cancelled")
+                    // Distinguish an intentional lifecycle cancellation from close() tearing down
+                    // an in-flight collection; both stop the stream without reconnecting.
+                    if (closed) {
+                        publish("closed", termination = "closed")
+                    } else {
+                        publish("cancelled", termination = "cancelled")
+                    }
                     throw cancellation
                 } catch (error: Throwable) {
                     val transportError = (error as? TransportError ?: normalize(selectedPath, error)).also(::recordError)

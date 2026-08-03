@@ -191,6 +191,11 @@ class ChatErrorPresentationTest {
     }
 
     @Test
+    fun `classifies closed transport as generic not transient`() {
+        assertEquals(ChatErrorKind.GENERIC, classifyChatError(TransportError.Closed("global/event")))
+    }
+
+    @Test
     fun `transport classification ignores misleading message text`() {
         // A 401 whose message carries no HTTP code must not degrade to GENERIC message matching.
         assertEquals(ChatErrorKind.AUTH_ERROR, classifyChatError(TransportError.Unauthorized("global/health")))

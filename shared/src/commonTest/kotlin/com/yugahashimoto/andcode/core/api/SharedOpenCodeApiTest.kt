@@ -1,5 +1,6 @@
 package com.yugahashimoto.andcode.core.api
 
+import com.yugahashimoto.andcode.transport.CloseableTransport
 import com.yugahashimoto.andcode.transport.ConnectionDiagnostics
 import com.yugahashimoto.andcode.transport.RestTransport
 import com.yugahashimoto.andcode.transport.SseEvent
@@ -86,6 +87,58 @@ class SharedOpenCodeApiTest {
             assertEquals("s1", (events.single() as OpenCodeEvent.SessionIdle).sessionId)
         }
 
+    @Test
+    fun closeClosesACloseableTransportExactlyOnce() =
+        runTest {
+            val transport = CountingCloseableTransport()
+            val api = SharedOpenCodeApi(transport)
+
+            api.close()
+            api.close()
+
+            assertEquals(1, transport.closeCount)
+        }
+
+    @Test
+    fun closeIsSafeForANonCloseableTransport() =
+        runTest {
+            val api = SharedOpenCodeApi(RecordingTransport())
+
+            api.close()
+            api.close()
+        }
+
+    @Test
+    fun restRequestsAfterCloseFailTypedWithoutReachingTheTransport() =
+        runTest {
+            val transport = RecordingTransport()
+            val api = SharedOpenCodeApi(transport)
+            api.close()
+
+            val health = runCatching { api.health() }.exceptionOrNull()
+            val sessions = runCatching { api.sessions() }.exceptionOrNull()
+            val session = runCatching { api.session("s1") }.exceptionOrNull()
+            val create = runCatching { api.createSession("t", null) }.exceptionOrNull()
+
+            assertIs<TransportError.Closed>(health)
+            assertIs<TransportError.Closed>(sessions)
+            assertIs<TransportError.Closed>(session)
+            assertIs<TransportError.Closed>(create)
+            assertEquals(0, transport.calls.size)
+        }
+
+    @Test
+    fun eventsCollectionAfterCloseFailsTypedWithoutStreaming() =
+        runTest {
+            val sse = FixedSseTransport(listOf("{\"type\":\"session.idle\",\"properties\":{\"sessionID\":\"s1\"}}"))
+            val api = SharedOpenCodeApi(RecordingTransport(), sse = sse)
+            api.close()
+
+            val error = runCatching { api.events().toList() }.exceptionOrNull()
+
+            assertIs<TransportError.Closed>(error)
+        }
+
     private class RecordingTransport(
         private val body: String? = null,
     ) : RestTransport {
@@ -132,6 +185,25 @@ class SharedOpenCodeApiTest {
             body: String,
             query: List<Pair<String, String>>,
         ): TransportResponse = throw cancellation
+    }
+
+    private class CountingCloseableTransport : RestTransport, CloseableTransport {
+        var closeCount = 0
+
+        override fun close() {
+            closeCount++
+        }
+
+        override suspend fun get(
+            path: String,
+            query: List<Pair<String, String>>,
+        ): TransportResponse = TransportResponse(200, "{\"healthy\":true,\"version\":\"1.2.3\"}")
+
+        override suspend fun post(
+            path: String,
+            body: String,
+            query: List<Pair<String, String>>,
+        ): TransportResponse = TransportResponse(200, "{}")
     }
 
     private class FixedSseTransport(private val events: List<String>) : RestTransport, SseTransport {

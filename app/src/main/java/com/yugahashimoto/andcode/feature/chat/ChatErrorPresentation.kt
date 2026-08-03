@@ -35,6 +35,7 @@ private fun classifyTransportError(error: TransportError): ChatErrorKind =
         is TransportError.Tls -> ChatErrorKind.GENERIC
         is TransportError.Parse -> ChatErrorKind.GENERIC
         is TransportError.Unknown -> ChatErrorKind.GENERIC
+        is TransportError.Closed -> ChatErrorKind.GENERIC
         is TransportError.Timeout -> ChatErrorKind.TRANSIENT_CONNECTION
         is TransportError.ConnectionRefused -> ChatErrorKind.TRANSIENT_CONNECTION
         is TransportError.StreamClosed -> ChatErrorKind.TRANSIENT_CONNECTION

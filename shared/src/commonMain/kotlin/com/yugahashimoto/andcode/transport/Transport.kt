@@ -57,6 +57,9 @@ sealed class TransportError(
 
     class Unknown(operation: String) : TransportError("Transport request failed", operation = operation)
 
+    /** The transport was closed explicitly; never retried and never presented as a network fault. */
+    class Closed(operation: String) : TransportError("Transport is closed", operation = operation)
+
     /** Stable diagnostics category, never including credentials or raw bodies. */
     val category: String
         get() = this::class.simpleName.orEmpty()
@@ -71,7 +74,9 @@ sealed class TransportError(
         get() =
             when (this) {
                 is StreamClosed, is ConnectionRefused, is Timeout, is Network, is Server, is RateLimited, is Unknown -> true
-                is BadRequest, is Unauthorized, is Forbidden, is NotFound, is Conflict, is Http, is Parse, is Tls, is EndpointRejected -> false
+                is BadRequest, is Unauthorized, is Forbidden, is NotFound, is Conflict, is Http, is Parse, is Tls, is EndpointRejected,
+                is Closed,
+                -> false
             }
 }
 
@@ -111,6 +116,15 @@ interface SseTransport {
     fun stream(path: String): Flow<SseEvent>
 
     val diagnostics: ConnectionDiagnostics
+}
+
+/**
+ * A transport that owns closeable connection resources. [close] must be idempotent, release the
+ * owned engine/client, cancel in-flight event collection, and make subsequent requests fail with
+ * a typed [TransportError.Closed] instead of touching the network.
+ */
+interface CloseableTransport {
+    fun close()
 }
 
 /**

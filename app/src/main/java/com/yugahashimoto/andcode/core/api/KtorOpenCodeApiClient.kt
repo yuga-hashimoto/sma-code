@@ -20,6 +20,12 @@ class KtorOpenCodeApiClient private constructor(private val api: SharedOpenCodeA
 
     fun events(): Flow<OpenCodeEvent> = api.events()
 
+    /**
+     * Idempotently closes the owned [SharedOpenCodeApi] and, through it, the transport's engine.
+     * Requests after close fail with [com.yugahashimoto.andcode.transport.TransportError.Closed].
+     */
+    fun close() = api.close()
+
     companion object {
         /**
          * Constructing a client must never throw, matching the legacy [OpenCodeApiClient]
