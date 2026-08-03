@@ -3,11 +3,18 @@ package com.yugahashimoto.andcode.transport
 sealed interface AuthMaterial {
     data object None : AuthMaterial
 
-    data class Basic(val username: String, val password: String) : AuthMaterial
+    data class Basic(val username: String, val password: String) : AuthMaterial {
+        // Mirrors the legacy ConnectionProfile convention: string forms never carry secrets.
+        override fun toString(): String = "Basic(username=$username, password=<redacted>)"
+    }
 
-    data class Bearer(val token: String) : AuthMaterial
+    data class Bearer(val token: String) : AuthMaterial {
+        override fun toString(): String = "Bearer(token=<redacted>)"
+    }
 
-    data class ApiKey(val value: String, val headerName: String = "X-API-Key") : AuthMaterial
+    data class ApiKey(val value: String, val headerName: String = "X-API-Key") : AuthMaterial {
+        override fun toString(): String = "ApiKey(value=<redacted>, headerName=$headerName)"
+    }
 }
 
 data class TimeoutPolicy(
@@ -47,4 +54,18 @@ data class TransportConfig(
      * UI callback.
      */
     val normalizedEndpoint: Result<String> by lazy { TransportUrl.normalize(baseUrl) }
+
+    /**
+     * Redacts the auth material and pin, mirroring the legacy `ConnectionProfile` convention, so
+     * a config that reaches a log line never leaks a password, token, key or pin.
+     */
+    override fun toString(): String =
+        "TransportConfig(" +
+            "baseUrl=$baseUrl, " +
+            "auth=$auth, " +
+            "pinSha256=<redacted>, " +
+            "timeouts=$timeouts, " +
+            "retry=$retry, " +
+            "apiVersion=$apiVersion, " +
+            "redaction=$redaction)"
 }
