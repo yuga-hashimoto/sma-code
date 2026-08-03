@@ -19,7 +19,8 @@
 - Issue #3 is complete; PR #10 is merged.
 - Issue #4 is complete; PR #11 is merged (merge commit `1b537cb`).
 - Issue #4 title: `SmaCode Issue #4: Agent Backend and Runtime Host Adapters`.
-- Issue #5 transport implementation is complete on this branch pending PR/CI. Ktor 3.0.3 shared
+- Issue #5 transport implementation is complete; PR #12 is open with all CI runs green at head
+  `46103a1`. Ktor 3.0.3 shared
   transport defaults to legacy OkHttp through `OpenCodeTransportFeature`; only health, sessions,
   session lookup/create, and events are routable through Ktor, and rollback is a config flip.
 - Ktor 3.0.3 does not publish `io.ktor:ktor-client-sse`, and no `ktor-sse` artifact is used:
@@ -71,6 +72,12 @@
   - merge commit: `1b537cb`
   - merged at: 2026-08-02T15:42:23Z
   - independent final review after hardening: Critical 0, Important 0, Minor 0
+- PR #12: `https://github.com/yuga-hashimoto/sma-code/pull/12`
+  - title: `feat: add shared Ktor REST and SSE transport`
+  - issue: closes #5
+  - state: open, all CI green, pending merge
+  - head: `46103a1`
+  - independent final Qwen review: Critical 0, Important 0, SAFE TO PUSH
 
 ## Repository and KMP foundation
 
@@ -203,8 +210,8 @@ The independent pre-PR review's blocking findings are all fixed, each with RED-t
   Basic/Bearer header values, and the transport's own literal credentials; sensitive-route
   suppression matches the legacy full-path check; snippets keep the legacy three-line/240-char
   shape and are restored on 5xx/other HTTP errors.
-- I6 evidence: this file records executed local counts and gate results; CI run IDs are recorded
-  when the PR opens.
+- I6 evidence: this file records executed local counts and gate results; PR #12 CI run IDs are
+  recorded under `## CI verification`.
 - M9: `SharedOpenCodeApi.decode` rethrows `CancellationException` before wrapping decode failures.
 - M11: the lifecycle plan documents iOS ATS (effectively HTTPS-only, no ATS exception) and the
   Darwin no-custom-pinning limitation.
@@ -323,9 +330,24 @@ Executed on this branch (macOS, JDK 17, Gradle 8.9):
   - all three Apple framework links passed;
   - Xcode project regeneration, property-list validation and unsigned iOS Simulator app build passed;
   - 86 Kotlin/Native tests executed and passed on the GitHub-hosted temporary Simulator.
-- Issue #5 (this branch) is not yet pushed; its Android/iOS/commitlint CI runs and the Kotlin/Native
-  simulator execution will be recorded here when the PR opens. Both boundary guards and the shared
-  contract tests are wired into `android.yml` and `ios.yml`, so CI executes them.
+- PR #12 Android CI run `30838564645` (initial) failed only in `OkHttpEngineRestTimeoutParityTest`:
+  the test's 2 MiB body fit the Linux CI kernel's autotuned TCP buffers, so the finite write
+  timeout never fired. No production timeout code was involved.
+- Linux CI stabilization: fix commit `46103a1` pins the accepted socket's `SO_RCVBUF` to 8 KiB and
+  grows the parity body to 16 MiB so the write path must block and the write timeout fires
+  deterministically on Linux, without changing any production timeout code. The targeted
+  write-timeout test then passed 10 consecutive local reruns.
+- PR #12 Android CI run `30859906163` (final, head `46103a1`) passed static-analysis, lint, shared
+  tests, Android tests and debug APK build.
+- PR #12 commitlint run `30859906175` passed.
+- PR #12 iOS and KMP CI run `30859906159` (final) passed:
+  - shared JVM tests passed;
+  - all three Apple framework links passed;
+  - Xcode project regeneration and property-list validation passed;
+  - unsigned iOS Simulator app build passed;
+  - Kotlin/Native Simulator tests executed and passed on the GitHub-hosted temporary Simulator.
+- Both boundary guards and the shared contract tests are wired into `android.yml` and `ios.yml`,
+  so CI executes them.
 
 ## Unverified runtime and device behavior
 
@@ -344,8 +366,7 @@ Executed on this branch (macOS, JDK 17, Gradle 8.9):
 
 ## Verification still required
 
-- Open the Issue #5 PR and record Android/iOS/commitlint CI run IDs and the CI Kotlin/Native
-  simulator execution here.
+- Merge PR #12 (all CI runs green at head `46103a1`).
 - Android physical smoke and regression testing.
 - iOS app launch and interaction on a usable Simulator.
 - iOS physical-device build, signing and launch.
@@ -359,9 +380,13 @@ Executed on this branch (macOS, JDK 17, Gradle 8.9):
 
 ## Next exact task
 
-Issue #6: `feat: add SQLDelight with non-destructive Room migration`, on a fresh branch
-`feat/smacode-sqldelight`. It owns the data and secret stores (Keystore/Keychain) and must not be
-mixed into this transport branch.
+1. Merge PR #12.
+2. Update `origin/main` (`git fetch origin && git pull --ff-only origin main` in the main tree).
+3. Clean this worktree: `git worktree remove` this path and delete the `feat/smacode-ktor-client`
+   branch.
+4. Create `feat/smacode-sqldelight` for Issue #6: `feat: add SQLDelight with non-destructive Room
+   migration`, on a fresh branch based on the updated `origin/main`. It owns the data and secret
+   stores (Keystore/Keychain) and must not be mixed into this transport branch.
 
 ## VM PoC verification
 
