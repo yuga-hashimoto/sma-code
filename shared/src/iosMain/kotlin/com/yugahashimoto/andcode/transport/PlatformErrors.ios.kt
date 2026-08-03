@@ -44,5 +44,10 @@ internal actual fun classifyPlatformError(
     }
 }
 
-/** errSSLProtocol..errSSLFatalAlert surface in NSURLErrorDomain for failed TLS handshakes. */
-private val TLS_HANDSHAKE_ERROR_RANGE: ClosedRange<Long> = -984L..-980L
+/**
+ * Apple SecureTransport errSSL codes surface verbatim in NSURLErrorDomain when a TLS handshake
+ * fails below the NSURLError layer. The authoritative span (Security/SecBase.h) is
+ * errSSLEarlyDataRejected = -9890 through errSSLProtocol = -9800; every one of them is a TLS
+ * failure and must never retry.
+ */
+private val TLS_HANDSHAKE_ERROR_RANGE: ClosedRange<Long> = -9890L..-9800L
