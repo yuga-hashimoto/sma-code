@@ -61,6 +61,19 @@ class TransportDiagnosticsTest {
     }
 
     @Test
+    fun ipv6EndpointExposesBracketlessHostAndExplicitPort() {
+        val diagnostics =
+            KtorOpenCodeTransport(
+                MockEngine { respond("{}", HttpStatusCode.OK) },
+                TransportConfig(baseUrl = "http://[fd00::1]:4096/"),
+            ).diagnostics
+
+        assertEquals("fd00::1", diagnostics.host)
+        assertEquals(4096, diagnostics.port)
+        assertEquals("http", diagnostics.scheme)
+    }
+
+    @Test
     fun restFailureRecordsErrorCategoryAndStatus() =
         runTest {
             val engine = MockEngine { respond("boom", HttpStatusCode.InternalServerError) }

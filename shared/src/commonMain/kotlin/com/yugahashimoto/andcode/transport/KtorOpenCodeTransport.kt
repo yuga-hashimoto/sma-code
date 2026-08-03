@@ -357,7 +357,16 @@ class KtorOpenCodeTransport(
         const val EVENT_BUFFER_CAPACITY = 512
         val GLOBAL_EVENT_UNSUPPORTED_CODES = setOf(400, 404, 405, 501)
 
-        fun hostOf(base: String): String = base.substringAfter("://").substringBefore('/').substringBefore(':')
+        fun hostOf(base: String): String {
+            val authority = base.substringAfter("://").substringBefore('/')
+            return if (authority.startsWith("[")) {
+                // A bracketed IPv6 host keeps its colons; cut at the closing bracket instead of
+                // the first colon, like portOf.
+                authority.takeIf { ']' in it }?.substring(1, authority.indexOf(']')) ?: authority
+            } else {
+                authority.substringBefore(':')
+            }
+        }
 
         fun portOf(base: String): Int? {
             val authority = base.substringAfter("://").substringBefore('/')
