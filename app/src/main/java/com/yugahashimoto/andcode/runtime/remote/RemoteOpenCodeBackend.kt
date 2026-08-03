@@ -42,18 +42,23 @@ class RemoteOpenCodeBackend(
     private val profile: ConnectionProfile,
     private val client: OpenCodeApiClient = OpenCodeApiClient(profile),
     private val ktorClient: KtorOpenCodeApiClient? = null,
+    private val sliceClientFactory: (ConnectionProfile) -> KtorOpenCodeApiClient? = { factoryProfile ->
+        if (OpenCodeTransportFeature.resolveMode(factoryProfile.id, BuildConfig.DEBUG) == OpenCodeTransportFeature.Mode.KTOR) {
+            KtorOpenCodeApiClient.from(factoryProfile)
+        } else {
+            null
+        }
+    },
 ) : OpenCodeBackend {
     @Volatile
     private var closed = false
 
-    private val selfCreatedSliceClient: Lazy<KtorOpenCodeApiClient?> =
-        lazy {
-            if (OpenCodeTransportFeature.resolveMode(profile.id, BuildConfig.DEBUG) == OpenCodeTransportFeature.Mode.KTOR) {
-                KtorOpenCodeApiClient.from(profile)
-            } else {
-                null
-            }
-        }
+    // Serializes the closed check, lazy realization, ownership decision and close so a
+    // realization can never race past close: either close sees the realized client and
+    // releases it, or the getter sees the closed flag and never creates one.
+    private val sliceLock = Any()
+
+    private val selfCreatedSliceClient: Lazy<KtorOpenCodeApiClient?> = lazy { sliceClientFactory(profile) }
 
     /**
      * The Ktor client serving the first slice, honoring explicit close ownership: an injected
@@ -65,24 +70,32 @@ class RemoteOpenCodeBackend(
      */
     private val sliceClient: KtorOpenCodeApiClient?
         get() =
-            when {
-                ktorClient != null -> ktorClient
-                !closed -> selfCreatedSliceClient.value
-                selfCreatedSliceClient.isInitialized() -> selfCreatedSliceClient.value
-                else -> null
-            }
+            ktorClient
+                ?: synchronized(sliceLock) {
+                    when {
+                        !closed -> selfCreatedSliceClient.value
+                        selfCreatedSliceClient.isInitialized() -> selfCreatedSliceClient.value
+                        else -> null
+                    }
+                }
 
     /**
      * Idempotently closes the Ktor slice client this backend created itself. An injected Ktor
      * client stays owned by its injector, and the legacy OkHttp client is never touched: its
-     * pools idle out exactly as before, and it may be shared.
+     * pools idle out exactly as before, and it may be shared. A concurrent realization is
+     * awaited and its client released, so close racing the first slice use never leaks.
      */
     fun close() {
-        if (closed) return
-        closed = true
-        if (ktorClient == null && selfCreatedSliceClient.isInitialized()) {
-            selfCreatedSliceClient.value?.close()
-        }
+        val owned =
+            synchronized(sliceLock) {
+                if (closed) {
+                    null
+                } else {
+                    closed = true
+                    if (ktorClient == null && selfCreatedSliceClient.isInitialized()) selfCreatedSliceClient.value else null
+                }
+            }
+        owned?.close()
     }
 
     override val id: String = profile.id
