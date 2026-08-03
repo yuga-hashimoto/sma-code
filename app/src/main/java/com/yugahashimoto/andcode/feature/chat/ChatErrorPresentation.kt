@@ -1,6 +1,7 @@
 package com.yugahashimoto.andcode.feature.chat
 
 import com.yugahashimoto.andcode.core.api.OpenCodeApiException
+import com.yugahashimoto.andcode.transport.TransportError
 
 internal enum class ChatErrorKind {
     RUNTIME_NOT_READY,
@@ -17,8 +18,37 @@ internal fun classifyChatError(throwable: Throwable?): ChatErrorKind? {
     if (throwable is OpenCodeApiException) {
         return classifyByStatusCode(throwable.statusCode)
     }
+    if (throwable is TransportError) {
+        return classifyTransportError(throwable)
+    }
     return classifyChatError(throwable.message)
 }
+
+/**
+ * Maps the shared Ktor [TransportError] hierarchy onto the user-facing categories. This is
+ * exhaustive over the sealed type so a new transport error can never silently degrade to
+ * message matching, and it never relies on message text for the typed cases.
+ */
+private fun classifyTransportError(error: TransportError): ChatErrorKind =
+    when (error) {
+        is TransportError.EndpointRejected -> ChatErrorKind.RUNTIME_NOT_READY
+        is TransportError.Tls -> ChatErrorKind.GENERIC
+        is TransportError.Parse -> ChatErrorKind.GENERIC
+        is TransportError.Unknown -> ChatErrorKind.GENERIC
+        is TransportError.Timeout -> ChatErrorKind.TRANSIENT_CONNECTION
+        is TransportError.ConnectionRefused -> ChatErrorKind.TRANSIENT_CONNECTION
+        is TransportError.StreamClosed -> ChatErrorKind.TRANSIENT_CONNECTION
+        is TransportError.Network -> ChatErrorKind.TRANSIENT_CONNECTION
+        is TransportError.BadRequest,
+        is TransportError.Unauthorized,
+        is TransportError.Forbidden,
+        is TransportError.NotFound,
+        is TransportError.Conflict,
+        is TransportError.RateLimited,
+        is TransportError.Server,
+        is TransportError.Http,
+        -> classifyByStatusCode(error.statusCode ?: 0)
+    }
 
 internal fun classifyChatError(message: String?): ChatErrorKind? {
     val normalized = message?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
