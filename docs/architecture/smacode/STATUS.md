@@ -28,11 +28,17 @@
   lenient `Json`.
 - Issue #5 independent-review blocking findings (C1-C4, I1-I7) are all fixed with RED/GREEN tests;
   see `## Issue #5 hardening` below.
-- Latest implementation commits: `1966290`..`77669ac` (Base64, no-throw endpoint normalization,
+- Issue #5 final-review findings (I-1, I-2, M-1..M-8) are all resolved with RED/GREEN tests: the
+  chat error presentation classifies the sealed `TransportError` hierarchy, the five-method
+  routing table is observable as an immutable secret-free snapshot, and the Ktor stack has
+  explicit idempotent close ownership; see `## Issue #5 hardening` below.
+- Latest implementation commits: `1966290`..`11667c6` (Base64, no-throw endpoint normalization,
   SSE timeout exemption, bounded/scoped reconnect, cause-chain platform classification, API
   version + diagnostics, redaction, fixtures/parity coverage, Android pin construction,
   boundary-safe cancellation checks, exact Android REST timeout parity, redacted config string
-  forms, IPv6 diagnostics, unused ktor-sse removal, and exact diagnostics assertions).
+  forms, IPv6 diagnostics, unused ktor-sse removal, exact diagnostics assertions, typed
+  TransportError chat classification, immutable routing snapshot, precise boundary-guard Context
+  token, and idempotent close ownership).
 - Branch base: merged PR #11 commit `1b537cb`.
 
 ## Pull requests
@@ -125,7 +131,7 @@ Platform implementations are present in both platform source sets:
 
 The historical baseline is 86 shared and 540 app JVM tests. Issue #5 adds the shared Ktor
 transport contract suite and app adapter/routing/parity coverage. Executed local totals on this
-branch: **211 shared** and **599 app** JVM tests, all passing (see `## Local verification`).
+branch: **223 shared** and **627 app** JVM tests, all passing (see `## Local verification`).
 
 Shared transport coverage includes: request/auth capture, Base64 credential lengths mod 3 = 0/1/2,
 HTTP status matrix (2xx/204-empty/400/401/403/404/409/429/500, unmapped status, Retry-After),
@@ -134,10 +140,19 @@ SSE framing and fixtures (permission/question/tool/idle/error/abort/unknown), gl
 fallback, bounded reconnect with attempt reset only after a delivered event, cancellation
 propagation, cause-chain platform error classification, 2,000+ ordered high-volume delivery with a
 slow collector, redaction, redacted config string forms, diagnostics (including bracketed IPv6
-hosts), API-version recording, Android certificate-pin construction, and real-socket Android REST
-timeout parity. App coverage includes legacy `OpenCodeUrl` parity (39 cases), adapter construction
-safety, the five-method routing table with flag rollback and debug override, and MockWebServer-vs-
-MockEngine parity for the migrated slice.
+hosts), API-version recording, Android certificate-pin construction, real-socket Android REST
+timeout parity, and close ownership (`TransportCloseTest`: idempotent close, typed
+`TransportError.Closed` rejection of REST and streams with zero requests sent, no reconnect after
+close, cancellation of an in-flight collection, close diagnostics, non-retryability;
+`SharedOpenCodeApiTest`: close propagation exactly once, typed rejection of all five methods and
+event collection after close). App coverage includes legacy `OpenCodeUrl` parity (39 cases),
+adapter construction safety, the five-method routing table with flag rollback and debug override,
+the immutable secret-free routing snapshot (`TransportRoutingSnapshotTest`: default legacy, global
+Ktor, per-profile debug override ignored in release, exact five-method set, no secrets rendered),
+MockWebServer-vs-MockEngine parity for the migrated slice, typed `TransportError` chat
+classification for every user-facing category (`ChatErrorPresentationTest`), and backend close
+ownership (`RemoteOpenCodeBackendCloseTest`: self-created slice client closed, injected client and
+legacy client never closed, unrealized slice falls back to legacy, idempotent close).
 
 ## Issue #5 hardening
 
@@ -193,6 +208,36 @@ The independent pre-PR review's blocking findings are all fixed, each with RED-t
   claims the framing artifact is used.
 - Final-review M-3/M-4: the tautological and disjunctive diagnostics assertions are replaced
   with exact field assertions.
+- Final-review M-5: `classifyChatError` now classifies the sealed `TransportError` hierarchy
+  exhaustively, so typed Ktor failures map deterministically onto the existing user-facing
+  categories (auth for 401/403, not-found, rate-limited, server, transient for
+  timeout/refused/network/stream-closed, setup-required for a rejected endpoint, generic for
+  TLS/parse/unknown/closed) instead of degrading to message matching when the flag flips;
+  `OpenCodeApiException` behavior is unchanged. Covered by focused per-subtype tests in
+  `ChatErrorPresentationTest`.
+- Final-review M-6: the exact five-method routing table is observable through the immutable,
+  secret-free `TransportRoutingSnapshot` (`OpenCodeTransportFeature.routingSnapshot`,
+  `RemoteOpenCodeBackend.routingSnapshot`); covered for default legacy, global Ktor, per-profile
+  debug override ignored in release, the exact method set, and absence of credentials/pins in
+  `TransportRoutingSnapshotTest`.
+- Final-review M-7: the untracked review notes file is removed before the final commit; no
+  review/scratch files are staged.
+- Final-review M-8: explicit idempotent close ownership for the Ktor stack:
+  `KtorOpenCodeTransport` implements `CloseableTransport` (idempotent `close()` releases the
+  owned `HttpClient`, new REST/stream requests fail with typed `TransportError.Closed` without
+  touching the network, no reconnect after close, in-flight event collection is cancelled via
+  tracked collector jobs, diagnostics distinguish `closed` from lifecycle `cancelled`);
+  `SharedOpenCodeApi.close()` and `KtorOpenCodeApiClient.close()` propagate it and reject all
+  five methods typed afterwards; `RemoteOpenCodeBackend.close()` closes exactly the slice client
+  it created itself — an injected Ktor client stays owned by its injector and the legacy OkHttp
+  client is never closed, so shared legacy clients neither leak nor close prematurely, and a
+  slice never realized before close falls back to legacy instead of creating a client that would
+  leak. Covered by `TransportCloseTest`, the `SharedOpenCodeApiTest` close tests,
+  `KtorOpenCodeApiClientTest` close tests and `RemoteOpenCodeBackendCloseTest`.
+- Boundary guards: the `Context` token in both boundary scripts is refined to the precise
+  `android.content.Context` so the pure-common `kotlinx.coroutines.currentCoroutineContext` API
+  is allowed; protection is unchanged because the `android.`/`androidx.` tokens already catch
+  every Android import.
 
 ## Local verification
 
@@ -200,8 +245,8 @@ Executed on this branch (macOS, JDK 17, Gradle 8.9):
 
 - `python3 scripts/check_shared_common_bounds.py` — passes.
 - `python3 scripts/check_agent_backend_boundaries.py` — passes.
-- `./gradlew :shared:testDebugUnitTest` — 211 tests, 0 failures, 0 errors.
-- `./gradlew :app:testDebugUnitTest` — 599 tests, 0 failures, 0 errors.
+- `./gradlew :shared:testDebugUnitTest` — 223 tests, 0 failures, 0 errors.
+- `./gradlew :app:testDebugUnitTest` — 627 tests, 0 failures, 0 errors.
 - `./gradlew spotlessCheck` — passes (after `spotlessApply`).
 - `./gradlew detekt` — passes (root `:detekt` is NO-SOURCE, matching prior CI runs).
 - `./gradlew :app:assembleDebug` — debug APK builds.

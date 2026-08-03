@@ -58,6 +58,31 @@ exceptions. Secret persistence remains in the existing app profile store for thi
   `timeoutInterval`. Suspended apps still lose sockets per iOS rules; the lifecycle owner
   reconnects on foreground exactly once (see iOS section above).
 
+## Close ownership
+
+Explicit, idempotent close ownership is implemented for the Ktor stack; the legacy OkHttp client
+is deliberately untouched so legacy behavior and shared legacy clients are unchanged.
+
+- `KtorOpenCodeTransport` implements `CloseableTransport`. `close()` is idempotent and releases
+  the owned `HttpClient` (and, when the client created it, the engine). After close: new REST and
+  stream requests fail with typed `TransportError.Closed` without sending a request; the stream
+  loop never connects again; an in-flight event collection is cancelled through tracked collector
+  jobs; diagnostics record `streamState=closed`/`terminationReason=closed` for close-initiated
+  termination, distinct from lifecycle `cancelled`.
+- `SharedOpenCodeApi.close()` closes the transport exactly once when it is closeable, and all five
+  API methods plus event collection fail typed afterwards. `KtorOpenCodeApiClient.close()`
+  delegates to it.
+- `RemoteOpenCodeBackend.close()` closes exactly the slice client the backend created itself. An
+  injected Ktor client stays owned by its injector; the legacy OkHttp client is never closed. A
+  slice that was never realized before close falls back to legacy instead of creating a client
+  that would leak; a realized self-created client rejects further slice requests typed.
+
+Covered by `shared/src/commonTest/.../TransportCloseTest.kt`, the close tests in
+`SharedOpenCodeApiTest.kt`, `app/src/test/.../KtorOpenCodeApiClientTest.kt` and
+`app/src/test/.../RemoteOpenCodeBackendCloseTest.kt`. Wiring backend close into runtime-target
+disposal remains a follow-up slice; until then a discarded backend's Ktor resources are released
+only when its owner calls `close()`.
+
 ## Verification status of this plan
 
 - Android foreground/background behavior is covered at the transport level by cancellation,
@@ -67,4 +92,8 @@ exceptions. Secret persistence remains in the existing app profile store for thi
 - iOS scene-adapter behavior is classified as unverified locally (no usable Simulator in this
   environment); the Darwin error-classification contract is covered by `shared/src/iosTest`, which
   executes on the CI Simulator.
+- Close ownership is verified by executed JVM/common tests: idempotent close, typed rejection of
+  REST and stream requests with zero requests sent, no reconnect after close, cancellation of an
+  active collection, close-vs-cancel diagnostics, backend ownership rules (self-created closed,
+  injected and legacy never closed), and unrealized-slice legacy fallback.
 
