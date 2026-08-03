@@ -1,6 +1,8 @@
 package com.yugahashimoto.andcode.runtime.remote
 
+import com.yugahashimoto.andcode.BuildConfig
 import com.yugahashimoto.andcode.core.api.ConfiguredProvider
+import com.yugahashimoto.andcode.core.api.KtorOpenCodeApiClient
 import com.yugahashimoto.andcode.core.api.McpAuthRemoval
 import com.yugahashimoto.andcode.core.api.McpAuthStart
 import com.yugahashimoto.andcode.core.api.McpAuthStatus
@@ -20,12 +22,14 @@ import com.yugahashimoto.andcode.core.api.OpenCodeSearchMatch
 import com.yugahashimoto.andcode.core.api.OpenCodeSession
 import com.yugahashimoto.andcode.core.api.OpenCodeSkill
 import com.yugahashimoto.andcode.core.api.OpenCodeTodo
+import com.yugahashimoto.andcode.core.api.OpenCodeTransportFeature
 import com.yugahashimoto.andcode.core.api.OpenCodeVcsInfo
 import com.yugahashimoto.andcode.core.api.PromptRequest
 import com.yugahashimoto.andcode.core.api.ProviderAuthAuthorization
 import com.yugahashimoto.andcode.core.api.ProviderAuthMethod
 import com.yugahashimoto.andcode.core.api.ProviderCatalog
 import com.yugahashimoto.andcode.core.api.QuestionRequest
+import com.yugahashimoto.andcode.core.api.TransportRoutingSnapshot
 import com.yugahashimoto.andcode.data.connection.ConnectionProfile
 import com.yugahashimoto.andcode.runtime.BackendKind
 import com.yugahashimoto.andcode.runtime.OpenCodeBackend
@@ -37,21 +41,82 @@ import kotlinx.serialization.json.JsonObject
 class RemoteOpenCodeBackend(
     private val profile: ConnectionProfile,
     private val client: OpenCodeApiClient = OpenCodeApiClient(profile),
+    private val ktorClient: KtorOpenCodeApiClient? = null,
+    private val sliceClientFactory: (ConnectionProfile) -> KtorOpenCodeApiClient? = { factoryProfile ->
+        if (OpenCodeTransportFeature.resolveMode(factoryProfile.id, BuildConfig.DEBUG) == OpenCodeTransportFeature.Mode.KTOR) {
+            KtorOpenCodeApiClient.from(factoryProfile)
+        } else {
+            null
+        }
+    },
 ) : OpenCodeBackend {
+    @Volatile
+    private var closed = false
+
+    // Serializes the closed check, lazy realization, ownership decision and close so a
+    // realization can never race past close: either close sees the realized client and
+    // releases it, or the getter sees the closed flag and never creates one.
+    private val sliceLock = Any()
+
+    private val selfCreatedSliceClient: Lazy<KtorOpenCodeApiClient?> = lazy { sliceClientFactory(profile) }
+
+    /**
+     * The Ktor client serving the first slice, honoring explicit close ownership: an injected
+     * [ktorClient] is owned by the caller and never closed here; a self-created client is owned
+     * by this backend and released by [close]. After close, a realized self-created client
+     * rejects new slice requests with a typed
+     * [com.yugahashimoto.andcode.transport.TransportError.Closed], while a slice that was never
+     * realized falls back to legacy instead of creating a client that would leak.
+     */
+    private val sliceClient: KtorOpenCodeApiClient?
+        get() =
+            ktorClient
+                ?: synchronized(sliceLock) {
+                    when {
+                        !closed -> selfCreatedSliceClient.value
+                        selfCreatedSliceClient.isInitialized() -> selfCreatedSliceClient.value
+                        else -> null
+                    }
+                }
+
+    /**
+     * Idempotently closes the Ktor slice client this backend created itself. An injected Ktor
+     * client stays owned by its injector, and the legacy OkHttp client is never touched: its
+     * pools idle out exactly as before, and it may be shared. A concurrent realization is
+     * awaited and its client released, so close racing the first slice use never leaks.
+     */
+    fun close() {
+        val owned =
+            synchronized(sliceLock) {
+                if (closed) {
+                    null
+                } else {
+                    closed = true
+                    if (ktorClient == null && selfCreatedSliceClient.isInitialized()) selfCreatedSliceClient.value else null
+                }
+            }
+        owned?.close()
+    }
+
     override val id: String = profile.id
     override val displayName: String = profile.name
     override val kind: BackendKind = BackendKind.REMOTE
 
-    override suspend fun health(): OpenCodeHealth = client.health()
+    /** The exact Ktor routing decision for this backend's profile; immutable and secret-free. */
+    val routingSnapshot: TransportRoutingSnapshot
+        get() = OpenCodeTransportFeature.routingSnapshot(profile.id, BuildConfig.DEBUG)
 
-    override suspend fun listSessions(directory: String?): List<OpenCodeSession> = client.sessions(directory)
+    override suspend fun health(): OpenCodeHealth = sliceClient?.health() ?: client.health()
 
-    override suspend fun session(sessionId: String): OpenCodeSession = client.session(sessionId)
+    override suspend fun listSessions(directory: String?): List<OpenCodeSession> =
+        sliceClient?.sessions(directory) ?: client.sessions(directory)
+
+    override suspend fun session(sessionId: String): OpenCodeSession = sliceClient?.session(sessionId) ?: client.session(sessionId)
 
     override suspend fun createSession(
         title: String?,
         directory: String?,
-    ): OpenCodeSession = client.createSession(title, directory)
+    ): OpenCodeSession = sliceClient?.createSession(title, directory) ?: client.createSession(title, directory)
 
     override suspend fun listMessages(sessionId: String): List<OpenCodeMessage> = client.messages(sessionId)
 
@@ -222,5 +287,5 @@ class RemoteOpenCodeBackend(
         )
     }
 
-    override fun events(): Flow<OpenCodeEvent> = client.events()
+    override fun events(): Flow<OpenCodeEvent> = sliceClient?.events() ?: client.events()
 }

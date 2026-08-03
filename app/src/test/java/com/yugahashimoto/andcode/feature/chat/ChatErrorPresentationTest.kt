@@ -1,6 +1,7 @@
 package com.yugahashimoto.andcode.feature.chat
 
 import com.yugahashimoto.andcode.core.api.OpenCodeApiException
+import com.yugahashimoto.andcode.transport.TransportError
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -127,5 +128,78 @@ class ChatErrorPresentationTest {
     @Test
     fun `returns null for null throwable`() {
         assertNull(classifyChatError(null as Throwable?))
+    }
+
+    @Test
+    fun `classifies transport unauthorized as auth error`() {
+        assertEquals(ChatErrorKind.AUTH_ERROR, classifyChatError(TransportError.Unauthorized("health")))
+    }
+
+    @Test
+    fun `classifies transport forbidden as auth error`() {
+        assertEquals(ChatErrorKind.AUTH_ERROR, classifyChatError(TransportError.Forbidden("health")))
+    }
+
+    @Test
+    fun `classifies transport not found as not found`() {
+        assertEquals(ChatErrorKind.NOT_FOUND, classifyChatError(TransportError.NotFound("session")))
+    }
+
+    @Test
+    fun `classifies transport rate limited as rate limited`() {
+        assertEquals(ChatErrorKind.RATE_LIMITED, classifyChatError(TransportError.RateLimited("sessions", retryAfterMillis = 1_000)))
+    }
+
+    @Test
+    fun `classifies transport server error as server error`() {
+        assertEquals(ChatErrorKind.SERVER_ERROR, classifyChatError(TransportError.Server("health", 503)))
+    }
+
+    @Test
+    fun `classifies transport timeout as transient connection`() {
+        assertEquals(ChatErrorKind.TRANSIENT_CONNECTION, classifyChatError(TransportError.Timeout("health", "connect")))
+    }
+
+    @Test
+    fun `classifies transport connection refused as transient connection`() {
+        assertEquals(ChatErrorKind.TRANSIENT_CONNECTION, classifyChatError(TransportError.ConnectionRefused("health")))
+    }
+
+    @Test
+    fun `classifies transport network failure as transient connection`() {
+        assertEquals(ChatErrorKind.TRANSIENT_CONNECTION, classifyChatError(TransportError.Network("health")))
+    }
+
+    @Test
+    fun `classifies transport tls failure as generic not transient`() {
+        assertEquals(ChatErrorKind.GENERIC, classifyChatError(TransportError.Tls("health")))
+    }
+
+    @Test
+    fun `classifies transport parse failure as generic not transient`() {
+        assertEquals(ChatErrorKind.GENERIC, classifyChatError(TransportError.Parse("response", "SerializationException")))
+    }
+
+    @Test
+    fun `classifies transport rejected endpoint as setup required`() {
+        assertEquals(ChatErrorKind.RUNTIME_NOT_READY, classifyChatError(TransportError.EndpointRejected("health")))
+    }
+
+    @Test
+    fun `classifies transport unknown failure as generic not transient`() {
+        assertEquals(ChatErrorKind.GENERIC, classifyChatError(TransportError.Unknown("health")))
+    }
+
+    @Test
+    fun `classifies closed transport as generic not transient`() {
+        assertEquals(ChatErrorKind.GENERIC, classifyChatError(TransportError.Closed("global/event")))
+    }
+
+    @Test
+    fun `transport classification ignores misleading message text`() {
+        // A 401 whose message carries no HTTP code must not degrade to GENERIC message matching.
+        assertEquals(ChatErrorKind.AUTH_ERROR, classifyChatError(TransportError.Unauthorized("global/health")))
+        // A retryable stream close maps to transient even though its message names no timeout.
+        assertEquals(ChatErrorKind.TRANSIENT_CONNECTION, classifyChatError(TransportError.StreamClosed("global/event")))
     }
 }

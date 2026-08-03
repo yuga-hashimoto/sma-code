@@ -1,0 +1,4 @@
+data: {"type":"message.updated","properties":{"info":{"id":"msg_1","sessionID":"ses_1","role":"assistant"}}}
+
+data: {"type":"session.idle","properties":{"sessionID":"ses_1"}}
+

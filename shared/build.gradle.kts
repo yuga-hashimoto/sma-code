@@ -37,9 +37,23 @@ kotlin {
             implementation(compose.components.resources)
             implementation("io.insert-koin:koin-core:4.0.1")
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+            implementation("io.ktor:ktor-client-core:3.0.3")
+            // No SSE artifact is used: Ktor 3.0.3 does not publish ktor-client-sse, and the
+            // transport decodes event streams manually from the response channel. Content
+            // negotiation is intentionally not installed: the transport reads bodies as text and
+            // decodes them with the shared lenient Json instance, matching the legacy client.
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
+            implementation("io.ktor:ktor-client-mock:3.0.3")
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+        }
+        androidMain.dependencies {
+            implementation("io.ktor:ktor-client-okhttp:3.0.3")
+        }
+        iosMain.dependencies {
+            implementation("io.ktor:ktor-client-darwin:3.0.3")
         }
     }
 }
@@ -55,6 +69,12 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    // The transport contract fixtures live in commonTest resources so every target sees the same
+    // files; Android unit tests need them on the JVM classpath explicitly.
+    sourceSets {
+        getByName("test").resources.srcDir("src/commonTest/resources")
     }
 }
 

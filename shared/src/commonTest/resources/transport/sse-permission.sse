@@ -1,0 +1,2 @@
+data: {"type":"permission.asked","properties":{"id":"perm_1","sessionID":"ses_1","permission":"bash","patterns":["rm -rf build"],"metadata":{"command":"rm -rf build"}}}
+

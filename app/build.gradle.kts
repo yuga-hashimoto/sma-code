@@ -241,6 +241,9 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+    // Test-only Ktor mock engine for the legacy-vs-Ktor parity gate (plan TDD item 7). It is
+    // scoped to unit tests and never ships in the app; production code stays Ktor-free here.
+    testImplementation("io.ktor:ktor-client-mock:3.0.3")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.12.01"))

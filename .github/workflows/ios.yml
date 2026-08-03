@@ -34,6 +34,11 @@ jobs:
       - name: Validate KMP foundation
         run: python scripts/check_kmp_foundation.py
 
+      - name: Validate transport boundaries
+        run: |
+          python scripts/check_shared_common_bounds.py
+          python scripts/check_agent_backend_boundaries.py
+
       - name: Run shared Android/JVM tests
         run: ./gradlew :shared:testDebugUnitTest --stacktrace
 
