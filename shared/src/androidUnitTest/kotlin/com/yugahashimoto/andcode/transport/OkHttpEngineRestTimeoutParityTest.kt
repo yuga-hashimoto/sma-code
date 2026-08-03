@@ -54,13 +54,23 @@ class OkHttpEngineRestTimeoutParityTest {
     @Test
     fun restWriteTimeoutIsIndependentFromReadTimeout() {
         // The server accepts the connection but never reads, so the socket window closes and the
-        // large request body blocks in write. With write=300ms and read=5000ms the failure must
-        // come from the write timeout alone.
+        // streaming request body blocks in write. With write=300ms and read=5000ms the failure
+        // must come from the write timeout alone.
+        //
+        // Determinism across platforms: a body that merely exceeds this machine's default buffers
+        // is not enough — Linux autotunes the TCP window, so a 2 MiB body fit the buffers on the
+        // Ubuntu CI and the call starved until the outer coroutine timeout instead. Two guards fix
+        // this: the accepted socket pins a small receive buffer (an explicit SO_RCVBUF disables
+        // Linux receive-side autotuning), and the body is far larger than any sender-side buffer
+        // the client can autotune (Linux tcp_wmem max defaults to 4 MiB). MockWebServer's
+        // DO_NOT_READ_REQUEST_BODY policy stalls the body too but cannot constrain its accepted
+        // socket buffers, so it leaves the same autotune hole; a raw socket can.
         ServerSocket(0).use { server ->
             val serverThread =
                 Thread {
                     runCatching {
                         server.accept().use { socket ->
+                            socket.receiveBufferSize = 8 * 1024
                             Thread.sleep(5_000)
                         }
                     }
@@ -73,7 +83,7 @@ class OkHttpEngineRestTimeoutParityTest {
                 platformTransport(
                     config(server.localPort, readMillis = 5_000, writeMillis = 300),
                 )
-            val body = "x".repeat(2 * 1024 * 1024)
+            val body = "x".repeat(16 * 1024 * 1024)
 
             val started = System.nanoTime()
             val error =
@@ -83,6 +93,7 @@ class OkHttpEngineRestTimeoutParityTest {
             val elapsedMillis = (System.nanoTime() - started) / 1_000_000
 
             assertIs<TransportError.Timeout>(error)
+            assertTrue(elapsedMillis >= 250, "write timeout fired too early: ${elapsedMillis}ms")
             assertTrue(elapsedMillis < 2_500, "write timeout must fire long before the 5s read timeout: ${elapsedMillis}ms")
             serverThread.join(2_000)
         }
