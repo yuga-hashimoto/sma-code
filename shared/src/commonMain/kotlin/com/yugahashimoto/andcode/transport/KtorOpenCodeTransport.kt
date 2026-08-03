@@ -49,9 +49,17 @@ class KtorOpenCodeTransport(
     @Volatile private var streamJobs: List<Job> = emptyList()
     private val streamJobsMutex = Mutex()
 
+    // compareAndSet-style guard: exactly one close() winner releases the client, and a
+    // concurrent loser returns without duplicating the release work.
+    private val closeGuard = Mutex()
+
     /** True once [close] has released the owned client; new requests fail typed. */
     val isClosed: Boolean
         get() = closed
+
+    /** Test-only view of how many collector jobs are currently tracked. */
+    internal val trackedStreamJobCount: Int
+        get() = streamJobs.size
 
     @Volatile private var currentDiagnostics =
         ConnectionDiagnostics(
@@ -74,12 +82,22 @@ class KtorOpenCodeTransport(
      * close; create a new one to reconnect.
      */
     override fun close() {
+        // Atomic idempotency: a single tryLock winner performs the release, so concurrent
+        // double-close neither re-enters the release path nor depends on the client's own
+        // idempotency. A loser returns immediately; the winner completes the same close the
+        // caller asked for, and `closed` is visible to every later request.
         if (closed) return
-        closed = true
-        client.close()
-        // Cancel active collectors: an open SSE body would otherwise keep the collector suspended
-        // on a read that no reconnect may ever resume.
-        streamJobs.forEach { it.cancel() }
+        if (!closeGuard.tryLock()) return
+        try {
+            if (closed) return
+            closed = true
+            client.close()
+            // Cancel active collectors: an open SSE body would otherwise keep the collector
+            // suspended on a read that no reconnect may ever resume.
+            streamJobs.forEach { it.cancel() }
+        } finally {
+            closeGuard.unlock()
+        }
     }
 
     override suspend fun get(
@@ -134,10 +152,11 @@ class KtorOpenCodeTransport(
         flow {
             val base = endpoint ?: throw recordError(TransportError.EndpointRejected(path))
             if (closed) throw recordError(TransportError.Closed(path))
-            // Register the collector so close() can cancel an in-flight stream; a completed job
-            // left in the list is harmless (cancel on it is a no-op) and collections are rare.
+            // Register the collector so close() can cancel an in-flight stream; completed jobs
+            // are pruned on registration so the list cannot grow unbounded across many
+            // re-collections.
             currentCoroutineContext()[Job]?.let { job ->
-                streamJobsMutex.withLock { streamJobs = streamJobs + job }
+                streamJobsMutex.withLock { streamJobs = streamJobs.filter { it.isActive } + job }
             }
             var selectedPath = path
             var attempt = 0

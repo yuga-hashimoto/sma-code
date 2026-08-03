@@ -1,5 +1,9 @@
 package com.yugahashimoto.andcode.transport
 
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.engine.HttpClientEngineConfig
+import io.ktor.client.engine.HttpClientEngineFactory
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
@@ -7,11 +11,14 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.utils.io.ByteChannel
 import io.ktor.utils.io.writeStringUtf8
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlin.concurrent.Volatile
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -71,6 +78,47 @@ class TransportCloseTest {
             transport.close()
             transport.close()
 
+            assertTrue(transport.isClosed)
+        }
+
+    @Test
+    fun sequentialCloseAddsNoReleaseWorkAfterTheFirstClose() =
+        runTest {
+            val engine = CloseCountingEngine(MockEngine { respond(HEALTH_JSON, HttpStatusCode.OK, JSON_HEADERS) })
+            val transport = ownedTransport(engine)
+
+            transport.close()
+            val releasedByOneClose = engine.closeCount
+            assertTrue(releasedByOneClose >= 1)
+            transport.close()
+
+            assertEquals(releasedByOneClose, engine.closeCount)
+            assertTrue(transport.isClosed)
+        }
+
+    @Test
+    fun concurrentCloseReleasesNoMoreThanASingleSequentialClose() =
+        runTest {
+            val referenceEngine = CloseCountingEngine(MockEngine { respond(HEALTH_JSON, HttpStatusCode.OK, JSON_HEADERS) })
+            ownedTransport(referenceEngine).close()
+            val releasedByOneClose = referenceEngine.closeCount
+
+            val engine = CloseCountingEngine(MockEngine { respond(HEALTH_JSON, HttpStatusCode.OK, JSON_HEADERS) })
+            val transport = ownedTransport(engine)
+            val gate = CompletableDeferred<Unit>()
+            val closers =
+                (1..16).map {
+                    launch(Dispatchers.Default) {
+                        gate.await()
+                        transport.close()
+                    }
+                }
+
+            gate.complete(Unit)
+            closers.forEach { it.join() }
+
+            // Sixteen racing closers must release the engine no more than one close would.
+            assertEquals(releasedByOneClose, engine.closeCount)
             assertTrue(transport.isClosed)
         }
 
@@ -153,6 +201,36 @@ class TransportCloseTest {
         TransportConfig("https://example.test/"),
         delayMillis = delayMillis,
     )
+
+    // The client owns the engine (factory-created), so transport close must reach engine.close().
+    private fun ownedTransport(engine: HttpClientEngine) =
+        KtorOpenCodeTransport(
+            engine,
+            TransportConfig("https://example.test/"),
+            client = HttpClient(OwningEngineFactory(engine)),
+        )
+
+    private class CloseCountingEngine(
+        private val delegate: HttpClientEngine,
+    ) : HttpClientEngine by delegate {
+        // Incremented exactly once: HttpClient.close() is CAS-guarded and releases the
+        // factory-created engine from a single winner.
+        @Volatile
+        private var closes = 0
+        val closeCount: Int
+            get() = closes
+
+        override fun close() {
+            closes++
+            delegate.close()
+        }
+    }
+
+    private class OwningEngineFactory(
+        private val engine: HttpClientEngine,
+    ) : HttpClientEngineFactory<HttpClientEngineConfig> {
+        override fun create(block: HttpClientEngineConfig.() -> Unit): HttpClientEngine = engine
+    }
 
     private suspend fun io.ktor.client.engine.mock.MockRequestHandleScope.sseOpen(body: String) =
         respond(ByteChannel(autoFlush = true).also { it.writeStringUtf8(body) }, HttpStatusCode.OK, SSE_HEADERS)
