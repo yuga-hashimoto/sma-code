@@ -20,7 +20,7 @@ class OkHttpEngineTimeoutBehaviorTest {
     @Test
     fun restRequestFailsWithTypedTimeoutWhenServerNeverResponds() {
         // The listen backlog completes the TCP handshake, but nothing ever reads or answers,
-        // so the request must die on the finite REST request timeout.
+        // so the request must die on the finite REST read timeout.
         ServerSocket(0).use { server ->
             val transport = platformTransport(config(server.localPort, readMillis = 300))
 

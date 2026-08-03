@@ -6,19 +6,26 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import okhttp3.CertificatePinner
+import java.util.concurrent.TimeUnit
 
 actual fun platformHttpClient(config: TransportConfig): HttpClient =
     HttpClient(OkHttp) {
-        // REST keeps the legacy 15s connect / 120s read / 30s write policy; the SSE request
-        // overrides its own request/socket timeouts per request (see KtorOpenCodeTransport).
+        // REST keeps the exact legacy OkHttp policy: 15s connect, 120s read, 30s write and no
+        // overall call timeout. Read/write live on the engine builder because Ktor maps a plugin
+        // socketTimeoutMillis to BOTH OkHttp timeouts, and a plugin requestTimeoutMillis would add
+        // an overall cap the legacy client never had. The SSE request still overrides its own
+        // request/socket timeouts to infinite per request (see KtorOpenCodeTransport), which the
+        // engine applies as readTimeout(0)/writeTimeout(0) on that request's client.
         install(HttpTimeout) {
             connectTimeoutMillis = config.timeouts.connectMillis
-            requestTimeoutMillis = config.timeouts.readMillis
-            socketTimeoutMillis = config.timeouts.readMillis
         }
         engine {
-            certificatePinFor(config)?.let { (host, pattern) ->
-                config { certificatePinner(CertificatePinner.Builder().add(host, pattern).build()) }
+            config {
+                readTimeout(config.timeouts.readMillis, TimeUnit.MILLISECONDS)
+                writeTimeout(config.timeouts.writeMillis, TimeUnit.MILLISECONDS)
+                certificatePinFor(config)?.let { (host, pattern) ->
+                    certificatePinner(CertificatePinner.Builder().add(host, pattern).build())
+                }
             }
         }
     }
